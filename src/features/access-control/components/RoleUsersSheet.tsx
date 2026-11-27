@@ -100,7 +100,7 @@ function RoleUsersSheetContent({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="end" className="top-[66px] w-full border-s border-slate-200 bg-white dark:border-[#1e2130] dark:bg-[#1a1f2e] sm:max-w-xl">
+      <SheetContent side="end" className="w-full border-s border-slate-200 bg-white dark:border-[#1e2130] dark:bg-[#1a1f2e] sm:max-w-xl">
         <SheetHeader>
           <SheetTitle>{t('roleUsersSheet.title', { role: displayName })}</SheetTitle>
           <SheetDescription>{t('roleUsersSheet.description')}</SheetDescription>

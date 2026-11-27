@@ -40,7 +40,7 @@ interface NotificationsResponse {
 
 const KEY = ['notifications', 'header']
 
-export function NotificationsBell() {
+export function NotificationsBell({ variant = 'header' }: { variant?: 'header' | 'sidebar' | 'page' }) {
   const t = useTranslations('header')
   const locale = useLocale()
   const qc = useQueryClient()
@@ -110,17 +110,24 @@ export function NotificationsBell() {
   const rows = data?.data ?? []
 
   return (
-    <div ref={wrapRef} className="relative shrink-0">
+    <div ref={wrapRef} className={variant === 'sidebar' ? 'relative' : 'relative shrink-0'}>
       <button
         type="button"
         aria-label={t('notifications')}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="relative rounded-lg p-2 text-posCloud-text-tertiary hover:bg-slate-100 dark:hover:bg-posCloudDark-border/40 max-[480px]:flex max-[480px]:h-8 max-[480px]:w-8 max-[480px]:items-center max-[480px]:justify-center max-[480px]:p-0"
+        className={
+          variant === 'sidebar'
+            ? 'relative flex h-[68px] w-full flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] font-medium text-white transition-colors hover:bg-white/10'
+            : variant === 'page'
+              ? 'relative rounded-lg p-2 text-[#0C447C] hover:bg-slate-100 dark:text-white dark:hover:bg-posCloudDark-border/40'
+              : 'relative rounded-lg p-2 text-posCloud-text-tertiary hover:bg-slate-100 dark:hover:bg-posCloudDark-border/40 max-[480px]:flex max-[480px]:h-8 max-[480px]:w-8 max-[480px]:items-center max-[480px]:justify-center max-[480px]:p-0'
+        }
       >
-        <Bell size={18} />
+        <Bell size={variant === 'sidebar' ? 20 : 18} />
+        {variant === 'sidebar' && <span>{t('notifications')}</span>}
         {unread > 0 && (
-          <span className="absolute -top-0.5 end-[-2px] flex h-4 min-w-4 items-center justify-center rounded-full bg-posCloud-danger px-1 text-[10px] font-bold text-white">
+          <span className={`absolute flex h-4 min-w-4 items-center justify-center rounded-full bg-posCloud-danger px-1 text-[10px] font-bold text-white ${variant === 'sidebar' ? 'end-2 top-2' : '-top-0.5 end-[-2px]'}`}>
             {unread > 99 ? '99+' : unread}
           </span>
         )}
@@ -129,7 +136,7 @@ export function NotificationsBell() {
         <div
           role="dialog"
           aria-label={t('notifications')}
-          className="absolute end-0 top-full z-[1000] mt-2 w-[min(340px,calc(100vw-16px))] rounded-xl border border-posCloud-border bg-posCloud-surface p-1.5 shadow-lg dark:border-posCloudDark-border dark:bg-posCloudDark-surface"
+          className={`absolute z-[1000] w-[min(340px,calc(100vw-16px))] ${variant === 'sidebar' ? 'bottom-full start-0 mb-2' : 'end-0 top-full mt-2'} rounded-xl border border-posCloud-border bg-posCloud-surface p-1.5 shadow-lg dark:border-posCloudDark-border dark:bg-posCloudDark-surface`}
         >
           <div className="flex items-center justify-between px-3 py-2">
             <span className="text-sm font-bold text-posCloud-text-primary dark:text-posCloudDark-text-primary">

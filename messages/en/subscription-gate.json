@@ -2,7 +2,14 @@
   "banner": {
     "daysLeft": "Your subscription ends in {days} days",
     "lastDay": "Your subscription ends today",
-    "renew": "Renew subscription"
+    "renew": "Renew subscription",
+    "desc": "Renew your subscription to keep using all system features without interruption.",
+    "viewPlans": "View plans",
+    "title": "Subscription ending",
+    "days": "days",
+    "expiresIn": "Your subscription expires in",
+    "daysUnit": "days",
+    "renewNow": "Renew now"
   },
   "locked": {
     "title": "Your plan has ended",

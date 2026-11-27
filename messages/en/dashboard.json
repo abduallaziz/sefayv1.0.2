@@ -79,7 +79,20 @@
       "sparklines": "trend indicators",
       "topItems": "top-selling items",
       "recentActivity": "recent activity"
-    }
+    },
+    "subtitle": "Overview of your business performance",
+    "filterPeriod": "Period",
+    "filterDate": "Date",
+    "filterBranch": "Branch",
+    "filterActivity": "Activity type",
+    "periodToday": "Today",
+    "periodYesterday": "Yesterday",
+    "period7": "Last 7 days",
+    "period30": "Last 30 days",
+    "periodMonth": "This month",
+    "periodCustom": "Custom",
+    "dateTime": "Date & time",
+    "paymentCol": "Payment method"
   },
   "payMethodLabels": {
     "cash": "Cash",

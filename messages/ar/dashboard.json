@@ -79,7 +79,20 @@
       "sparklines": "مؤشرات الاتجاه",
       "topItems": "الأكثر مبيعاً",
       "recentActivity": "آخر النشاطات"
-    }
+    },
+    "subtitle": "نظرة عامة على أداء المنشأة",
+    "filterPeriod": "الفترة",
+    "filterDate": "التاريخ",
+    "filterBranch": "الفرع",
+    "filterActivity": "نوع النشاط",
+    "periodToday": "اليوم",
+    "periodYesterday": "أمس",
+    "period7": "آخر 7 أيام",
+    "period30": "آخر 30 يومًا",
+    "periodMonth": "هذا الشهر",
+    "periodCustom": "مخصص",
+    "dateTime": "التاريخ والوقت",
+    "paymentCol": "طريقة الدفع"
   },
   "payMethodLabels": {
     "cash": "نقدي",

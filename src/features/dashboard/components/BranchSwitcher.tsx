@@ -10,7 +10,7 @@ import { useBranchContext } from '@/core/branch/useBranchContext'
 // Context — Branch System Step 3. Central users get a real switcher; branch-
 // restricted users see their fixed branch with no way to change it, per the
 // approved model.
-export function BranchSwitcher({ variant }: { variant: 'icon' | 'label' }) {
+export function BranchSwitcher({ variant }: { variant: 'icon' | 'label' | 'sidebar' }) {
   const t = useTranslations('header')
   const locale = useLocale()
   const isRTL = locale === 'ar'
@@ -70,19 +70,30 @@ export function BranchSwitcher({ variant }: { variant: 'icon' | 'label' }) {
     'flex shrink-0 items-center gap-1.5 rounded-lg border border-posCloud-border dark:border-posCloudDark-border px-3 py-2 text-sm font-medium text-posCloud-text-secondary dark:text-posCloudDark-text-secondary hover:bg-slate-100 dark:hover:bg-posCloudDark-border/40'
 
   return (
-    <div className="relative shrink-0">
+    <div className={variant === 'sidebar' ? 'relative' : 'relative shrink-0'}>
       <button
         ref={btnRef}
         onClick={toggleOpen}
         aria-label={t('branch')}
         title={label}
         className={
-          variant === 'icon'
-            ? `${baseBtnClass} lg:hidden ${!isCentral ? 'cursor-default' : ''}`
-            : `hidden ${baseBtnClass} lg:flex ${!isCentral ? 'cursor-default' : ''}`
+          variant === 'sidebar'
+            ? `flex h-11 w-full items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-[14px] font-medium text-white transition-colors hover:bg-white/10 ${!isCentral ? 'cursor-default' : ''}`
+            : variant === 'icon'
+              ? `${baseBtnClass} lg:hidden ${!isCentral ? 'cursor-default' : ''}`
+              : `hidden ${baseBtnClass} lg:flex ${!isCentral ? 'cursor-default' : ''}`
         }
       >
         {icon}
+        {variant === 'sidebar' && <span className="min-w-0 flex-1 truncate text-start">{label}</span>}
+        {variant === 'sidebar' && currentBranch?.is_main && (
+          <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] font-medium text-white">{t('mainBadge')}</span>
+        )}
+        {variant === 'sidebar' && isCentral && (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 opacity-70">
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        )}
         {variant === 'label' && <span className="max-w-[140px] truncate">{label}</span>}
         {variant === 'label' && currentBranch?.is_main && (
           <span className="rounded-full bg-posCloud-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-posCloud-primary">{t('mainBadge')}</span>

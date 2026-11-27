@@ -44,7 +44,14 @@
     "branchInactive": "{name} (Inactive)",
     "switchBranch": "Switch branch",
     "mainBadge": "Main",
-    "noBranchesAvailable": "No branches available"
+    "noBranchesAvailable": "No branches available",
+    "help": "Help",
+    "helpTip": "Press Ctrl+K to quickly search pages, invoices, customers and products.",
+    "refresh": "Refresh",
+    "theme": "Theme",
+    "language": "Language",
+    "openMenu": "Open menu",
+    "logoutShort": "Log out"
   },
   "sidebar": {
     "menu": "Menu",

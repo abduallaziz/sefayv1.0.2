@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import { useTranslations, useLocale } from 'next-intl'
 import { useRouter } from 'next/navigation'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AreaChart, Area,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
@@ -11,14 +11,16 @@ import {
 } from 'recharts'
 import {
   TrendingUp, TrendingDown, ShoppingCart, Users, Wallet, Tag,
-  BarChart3, Star, Zap, AlertCircle, UtensilsCrossed,
+  BarChart3, Star, AlertCircle, UtensilsCrossed,
   Banknote, CreditCard, Landmark, Smartphone, WalletCards,
   Boxes, PackageOpen, Layers3, Receipt,
+  RefreshCw, CircleHelp, CalendarRange, Building2, UserRound, UserPlus, FileBarChart,
 } from 'lucide-react'
 import { useAuthStore } from '@/core/auth/stores/auth.store'
 import { useBranchContext } from '@/core/branch/useBranchContext'
 import { useCurrencyDisplay } from '@/core/tenant/stores/tenant.store'
 import { formatNumber } from '@/lib/locale'
+import { formatDateTime } from '@/lib/format'
 import { KpiCardSkeleton, TableSkeleton, CardListSkeleton, Skeleton } from '@/shared/components/ui/Skeleton'
 import { reportsApi } from '@/features/reports/api/reports.api'
 import { useBranchIsolation } from '@/features/branches/hooks/useBranchesAdmin'
@@ -28,11 +30,13 @@ import { tablesApi } from '@/features/tables/api/tables.api'
 import { useItemStats } from '@/features/items/hooks/useItems'
 import { fetchOrders } from '@/features/orders/api/orders.api'
 import { useBusinessType } from '@/shared/hooks/useBusinessType'
+import { NotificationsBell } from '@/features/dashboard/components/NotificationsBell'
+import { ActivityPreviewSwitcher } from '@/features/dashboard/components/ActivityPreviewSwitcher'
 import { DateRangePicker, type DateRange } from '@/shared/ui/date-range-picker'
 import { cn } from '@/lib/utils'
 import { MethodMark, type MethodMarkId } from '@/shared/ui/method-mark'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 
 function toYMD(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -40,6 +44,68 @@ function toYMD(d: Date) {
 function defaultRange(): DateRange {
   const today = toYMD(new Date())
   return { from: today, to: today }
+}
+
+type Period = 'today' | 'yesterday' | 'last7' | 'last30' | 'month' | 'custom'
+const PERIODS: Period[] = ['today', 'yesterday', 'last7', 'last30', 'month', 'custom']
+const PERIOD_KEY: Record<Period, string> = {
+  today: 'periodToday', yesterday: 'periodYesterday', last7: 'period7', last30: 'period30', month: 'periodMonth', custom: 'periodCustom',
+}
+function rangeForPeriod(p: Exclude<Period, 'custom'>): DateRange {
+  const now = new Date()
+  const day = (offset: number) => {
+    const d = new Date(now)
+    d.setDate(d.getDate() + offset)
+    return toYMD(d)
+  }
+  switch (p) {
+    case 'today': return { from: day(0), to: day(0) }
+    case 'yesterday': return { from: day(-1), to: day(-1) }
+    case 'last7': return { from: day(-6), to: day(0) }
+    case 'last30': return { from: day(-29), to: day(0) }
+    case 'month': return { from: toYMD(new Date(now.getFullYear(), now.getMonth(), 1)), to: day(0) }
+  }
+}
+
+function HeaderSep() {
+  return <span aria-hidden className="mx-2 hidden h-6 w-px bg-slate-200 dark:bg-posCloudDark-border sm:block" />
+}
+
+/* Day / date / time as plain navy text (no coloured chip). Rendered after mount so SSR and client markup agree. */
+function LiveClock({ locale }: { locale: 'ar' | 'en' }) {
+  const [now, setNow] = useState<Date | null>(null)
+  useEffect(() => {
+    const tick = () => setNow(new Date())
+    tick()
+    const id = setInterval(tick, 30_000)
+    return () => clearInterval(id)
+  }, [])
+  if (!now) return null
+  const loc = locale === 'ar' ? 'ar-SA-u-nu-latn-ca-gregory' : 'en-US'
+  const day = now.toLocaleDateString(loc, { weekday: 'long' })
+  const date = now.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric' })
+  const time = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const cls = 'whitespace-nowrap px-1 text-sm font-semibold text-[#0C447C] dark:text-white'
+  return (
+    <>
+      <HeaderSep />
+      <span className={cls}>{day}</span>
+      <HeaderSep />
+      <span className={cls}>{date}</span>
+      <HeaderSep />
+      <span className={cn(cls, 'tabular-nums')} dir="ltr">{time}</span>
+    </>
+  )
+}
+
+function FilterField({ icon: Icon, label, children }: { icon: React.ElementType; label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex h-10 items-center gap-2 rounded-xl border border-posCloud-border bg-posCloud-surface px-3 text-sm dark:border-posCloudDark-border dark:bg-posCloudDark-surface">
+      <Icon className="h-4 w-4 shrink-0 text-posCloud-primary" />
+      <span className="text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">{label}</span>
+      {children}
+    </label>
+  )
 }
 
 /* Real day-over-day delta from an already-loaded 7-day sparkline array —
@@ -63,7 +129,7 @@ function computeDelta(series: number[] | undefined): { pct: string; positive: bo
 function SectionCard({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
     <div className={cn(
-      'rounded-2xl border border-posCloud-border dark:border-posCloudDark-border bg-posCloud-surface dark:bg-posCloudDark-surface p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
+      'rounded-2xl border border-[#DDE5EE] dark:border-posCloudDark-border bg-posCloud-surface dark:bg-posCloudDark-surface p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]',
       className
     )}>
       {children}
@@ -100,19 +166,26 @@ function StatCard({
     )
   }
   return (
-    <div className="flex h-full flex-col rounded-2xl border border-posCloud-border dark:border-posCloudDark-border bg-posCloud-surface dark:bg-posCloudDark-surface p-5">
-      <div className={cn('flex h-11 w-11 items-center justify-center rounded-xl', iconBg)}>
-        <Icon className={cn('h-5 w-5', iconColor)} />
+    <div className="flex h-full flex-col rounded-2xl border border-[#DDE5EE] bg-posCloud-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-posCloudDark-border dark:bg-posCloudDark-surface">
+      <div className="flex items-center gap-2">
+        <div className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', iconBg)}>
+          <Icon className={cn('h-3.5 w-3.5', iconColor)} />
+        </div>
+        <p className="min-w-0 text-sm font-bold leading-tight text-posCloud-text-secondary dark:text-posCloudDark-text-secondary">{label}</p>
       </div>
-      <p className="mt-4 text-xs font-medium text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">{label}</p>
-      <div className="mt-1">
-        <div className="break-words text-base font-extrabold leading-tight text-posCloud-text-primary dark:text-posCloudDark-text-primary sm:text-2xl">{value}</div>
-        <div className="mt-0.5 h-4 text-xs text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">{unit}</div>
+      <div className="mt-3 flex flex-wrap items-baseline gap-1.5">
+        <span className="break-words text-xl font-extrabold leading-tight text-posCloud-text-primary dark:text-posCloudDark-text-primary sm:text-2xl">{value}</span>
+        {unit && <span className="text-xs font-medium text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">{unit}</span>}
       </div>
       {delta && (
-        <div className="mt-auto flex items-center gap-1 text-xs">
-          <span className={cn('flex items-center gap-0.5 font-semibold', delta.positive ? 'text-posCloud-success' : 'text-posCloud-danger')}>
-            {delta.positive ? <TrendingUp className="h-3.5 w-3.5" /> : <TrendingDown className="h-3.5 w-3.5" />}
+        <div className="mt-auto flex items-center gap-1.5 pt-3 text-xs">
+          <span className={cn(
+            'inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 font-semibold',
+            delta.positive
+              ? 'bg-posCloud-success-light text-posCloud-success dark:bg-posCloud-success/15'
+              : 'bg-posCloud-danger-light text-posCloud-danger dark:bg-posCloud-danger/15'
+          )}>
+            {delta.positive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
             {delta.pct}
           </span>
           <span className="text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">{vsYesterdayLabel}</span>
@@ -168,13 +241,22 @@ export function DashboardOverview() {
   // typed to the project's actual two supported locales — narrow once here.
   const locale: 'ar' | 'en' = rawLocale === 'ar' ? 'ar' : 'en'
   const [range, setRange] = useState<DateRange>(defaultRange)
+  const [period, setPeriod] = useState<Period>('today')
+  const [helpOpen, setHelpOpen] = useState(false)
+  const helpRef = useRef<HTMLDivElement>(null)
+  const queryClient = useQueryClient()
+  const [refreshing, setRefreshing] = useState(false)
   const t = useTranslations('dashboard')
+  const th = useTranslations('header')
+  const tSidebar = useTranslations('sidebar')
   const { config } = useBusinessType()
   const isRTL = locale === 'ar'
   const vsYesterdayLabel = t('ov.vsYesterday')
   const showTables = config.sidebar.includes('tables')
-  // The trend badges compare the last two days of the sparkline: only meaningful for a single-day period.
-  const trend = (series: number[] | undefined) => (range.from && range.from === range.to ? computeDelta(series) : null)
+  // The trend badges compare the last two days of the sparkline (today vs yesterday): only a valid comparison
+  // when the selected period is exactly today; any other period shows no badge instead of a misleading one.
+  const isToday = !!range.from && range.from === range.to && range.to === toYMD(new Date())
+  const trend = (series: number[] | undefined) => (isToday ? computeDelta(series) : null)
   const tOrders = useTranslations('orders')
   const PAYMENT_KEYS = ['cash', 'card', 'split', 'wallet', 'mada', 'visa', 'mastercard', 'stc_pay', 'apple_pay', 'tab', 'gift_card']
 
@@ -183,7 +265,7 @@ export function DashboardOverview() {
   }, [user, router, locale])
 
   // Every figure follows the branch picked in the header (not the whole business).
-  const { currentBranchId, currentBranch, availableBranches, setCurrentBranch } = useBranchContext()
+  const { currentBranchId, currentBranch, availableBranches, setCurrentBranch, isCentral } = useBranchContext()
   const currentBranchName = currentBranch?.name
   const branchId = currentBranchId ?? undefined
   const rangeQuery = { period: 'custom' as const, from: range.from, to: range.to, branch_id: branchId }
@@ -391,6 +473,21 @@ export function DashboardOverview() {
   const occupiedTables = (tables ?? []).filter((tb) => tb.status === 'occupied').length
   const totalTables = (tables ?? []).length
 
+  // Quick actions follow the same business-type + role visibility as the sidebar entries they point to.
+  const qaRole = user.role ?? 'cashier'
+  const INV = ['superadmin', 'owner', 'manager', 'inventory_clerk']
+  const MGR = ['owner', 'manager']
+  const quickActions = [
+    { key: 'customers', label: t('newCustomer'), href: '/dashboard/customers', icon: UserPlus, roles: undefined as string[] | undefined },
+    { key: 'items', label: tSidebar('items'), href: '/dashboard/items', icon: Boxes, roles: undefined },
+    { key: 'pos', label: t('newInvoice'), href: '/dashboard/pos', icon: ShoppingCart, roles: undefined },
+    { key: 'purchaseOrders', label: tSidebar('purchaseOrders'), href: '/dashboard/purchase-orders', icon: Receipt, roles: INV },
+    { key: 'transfers', label: tSidebar('transfers'), href: '/dashboard/transfers', icon: Layers3, roles: INV },
+    { key: 'accounting', label: tSidebar('accounting'), href: '/dashboard/accounting', icon: Wallet, roles: MGR },
+    { key: 'reports', label: t('todayReport'), href: '/dashboard/reports', icon: FileBarChart, roles: MGR },
+    { key: 'expenses', label: t('newExpense'), href: '/dashboard/expenses-v2/expenses', icon: Receipt, roles: MGR },
+  ].filter((a) => (config.sidebar as string[]).includes(a.key) && (!a.roles || a.roles.includes(qaRole)))
+
   const invoiceRows = [...(recentOrders ?? [])]
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 5)
@@ -413,34 +510,115 @@ export function DashboardOverview() {
         </div>
       )}
 
-      {/* ── Page header — matches pos-cloud's title/subtitle + date-range pattern ── */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-extrabold text-posCloud-text-primary dark:text-posCloudDark-text-primary">
-            {t('greeting', { name: user?.name ?? '...' })}
-          </h1>
-          <p className="mt-1 text-sm text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary flex items-center gap-2">
-            {shift && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-posCloud-success-light dark:bg-posCloud-success/15 px-2.5 py-0.5 text-[11px] font-semibold text-posCloud-success">
-                <span className="h-1.5 w-1.5 rounded-full bg-posCloud-success" />
-                {t('live')}
-              </span>
-            )}
-            {rangeLabel}
-          </p>
-          {(currentBranchName || unassignedRow) && (
-            <p className="mt-1 text-xs text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">
-              {currentBranchName && t('ov.scopeBranch', { branch: currentBranchName })}
-              {currentBranchName && unassignedRow && ' · '}
-              {unassignedRow && t('ov.scopeUnassigned', { count: unassignedRow.order_count, amount: formatNumber(unassignedRow.revenue, { locale, decimals: 2 }), currency })}
+      {/* ── Dashboard header strip (inside the content area, not a global header) ── */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-posCloud-border bg-posCloud-surface px-4 py-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-posCloudDark-border dark:bg-posCloudDark-surface sm:px-5">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-posCloud-primary-light text-posCloud-primary dark:bg-posCloud-primary/15">
+            <UserRound className="h-6 w-6" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-extrabold text-posCloud-text-primary dark:text-posCloudDark-text-primary sm:text-2xl">
+              {t('greeting', { name: user?.name ?? '...' })}
+            </h1>
+            <p className="mt-0.5 flex items-center gap-2 text-sm text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">
+              {shift && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-posCloud-success-light px-2.5 py-0.5 text-[11px] font-semibold text-posCloud-success dark:bg-posCloud-success/15">
+                  <span className="h-1.5 w-1.5 rounded-full bg-posCloud-success" />
+                  {t('live')}
+                </span>
+              )}
+              {t('ov.subtitle')}
             </p>
-          )}
+          </div>
         </div>
-        <DateRangePicker value={range} onChange={(r) => r.from && r.to && setRange(r)} />
+
+        <div className="flex flex-wrap items-center">
+          <NotificationsBell variant="page" />
+          <div ref={helpRef} className="relative">
+            <button
+              type="button"
+              aria-label={th('help')}
+              aria-expanded={helpOpen}
+              onClick={() => setHelpOpen((v) => !v)}
+              onBlur={(e) => { if (!helpRef.current?.contains(e.relatedTarget as Node)) setHelpOpen(false) }}
+              className="rounded-lg p-2 text-[#0C447C] hover:bg-slate-100 dark:text-white dark:hover:bg-posCloudDark-border/40"
+            >
+              <CircleHelp size={18} />
+            </button>
+            {helpOpen && (
+              <div role="tooltip" className="absolute end-0 top-full z-[1000] mt-2 w-64 rounded-xl border border-posCloud-border bg-posCloud-surface p-3 text-xs text-posCloud-text-secondary shadow-lg dark:border-posCloudDark-border dark:bg-posCloudDark-surface dark:text-posCloudDark-text-secondary">
+                {th('helpTip')}
+              </div>
+            )}
+          </div>
+          <button
+            type="button"
+            aria-label={th('refresh')}
+            title={th('refresh')}
+            disabled={refreshing}
+            onClick={async () => {
+              setRefreshing(true)
+              try { await queryClient.invalidateQueries({ queryKey: ['dashboard'] }) } finally { setRefreshing(false) }
+            }}
+            className="rounded-lg p-2 text-[#0C447C] hover:bg-slate-100 disabled:opacity-60 dark:text-white dark:hover:bg-posCloudDark-border/40"
+          >
+            <RefreshCw size={18} className={refreshing ? 'animate-spin' : undefined} />
+          </button>
+          <LiveClock locale={locale} />
+        </div>
+      </div>
+
+      {(currentBranchName || unassignedRow) && (
+        <p className="mb-3 text-xs text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">
+          {currentBranchName && t('ov.scopeBranch', { branch: currentBranchName })}
+          {currentBranchName && unassignedRow && ' · '}
+          {unassignedRow && t('ov.scopeUnassigned', { count: unassignedRow.order_count, amount: formatNumber(unassignedRow.revenue, { locale, decimals: 2 }), currency })}
+        </p>
+      )}
+
+      {/* ── Filters row ── */}
+      <div className="mb-5 flex flex-wrap items-center gap-3">
+        <FilterField icon={CalendarRange} label={t('ov.filterPeriod')}>
+          <select
+            value={period}
+            onChange={(e) => {
+              const next = e.target.value as Period
+              setPeriod(next)
+              if (next !== 'custom') setRange(rangeForPeriod(next))
+            }}
+            className="bg-transparent font-semibold text-posCloud-text-primary outline-none dark:text-posCloudDark-text-primary"
+          >
+            {PERIODS.map((p) => (
+              <option key={p} value={p}>{t(`ov.${PERIOD_KEY[p]}`)}</option>
+            ))}
+          </select>
+        </FilterField>
+
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">{t('ov.filterDate')}</span>
+          <DateRangePicker value={range} onChange={(r) => { if (r.from && r.to) { setRange(r); setPeriod('custom') } }} />
+        </div>
+
+        <FilterField icon={Building2} label={t('ov.filterBranch')}>
+          <select
+            value={currentBranchId ?? ''}
+            disabled={!isCentral || availableBranches.length === 0}
+            onChange={(e) => e.target.value && setCurrentBranch(e.target.value)}
+            className="max-w-[160px] truncate bg-transparent font-semibold text-posCloud-text-primary outline-none disabled:opacity-100 dark:text-posCloudDark-text-primary"
+          >
+            {currentBranchId == null && <option value="">{currentBranchName ?? '—'}</option>}
+            {availableBranches.map((b) => (
+              <option key={b.id} value={b.id}>{b.name}</option>
+            ))}
+          </select>
+        </FilterField>
+
+        {/* Activity-type filter: the only activity switch in the system is the internal test-tenant preview. */}
+        <ActivityPreviewSwitcher />
       </div>
 
       {/* ── Stat cards — matches pos-cloud's 6-card grid exactly ── */}
-      <div className="grid grid-cols-2 items-stretch gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 items-stretch gap-4 sm:grid-cols-3 xl:grid-cols-6">
         <StatCard icon={TrendingUp} iconBg="bg-posCloud-success-light dark:bg-posCloud-success/15" iconColor="text-posCloud-success"
           label={t('statSales')} value={formatNumber(totalRevenue, { locale, decimals: 2 })} unit={currency}
           delta={trend(sp.sales)} vsYesterdayLabel={vsYesterdayLabel} loading={revenueLoading} />
@@ -471,10 +649,28 @@ export function DashboardOverview() {
           (already used by the Tables page), occupied count is a simple
           aggregation of the already-fetched list. ── */}
       {showTables && (
-        <div className="mt-4 grid grid-cols-2 items-stretch gap-4 sm:grid-cols-4">
-          <StatCard icon={UtensilsCrossed} iconBg="bg-posCloud-warning-light dark:bg-posCloud-warning/15" iconColor="text-posCloud-warning"
-            label={t('occupiedTables')} value={`⁦${formatNumber(occupiedTables, { locale, decimals: 0 })} / ${formatNumber(totalTables, { locale, decimals: 0 })}⁩`}
-            delta={null} vsYesterdayLabel={vsYesterdayLabel} loading={tablesLoading} />
+        <div className="mt-4 grid grid-cols-2 items-stretch gap-4 sm:grid-cols-3 xl:grid-cols-6">
+          {tablesLoading ? (
+            <div className="h-full"><KpiCardSkeleton /></div>
+          ) : (
+            <div className="flex h-full flex-col rounded-2xl border border-[#DDE5EE] bg-posCloud-surface p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:border-posCloudDark-border dark:bg-posCloudDark-surface">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-posCloud-warning-light dark:bg-posCloud-warning/15">
+                  <UtensilsCrossed className="h-3.5 w-3.5 text-posCloud-warning" />
+                </div>
+                <p className="min-w-0 text-sm font-bold leading-tight text-posCloud-text-secondary dark:text-posCloudDark-text-secondary">{t('occupiedTables')}</p>
+              </div>
+              <div className="mt-3 text-2xl font-extrabold text-posCloud-text-primary dark:text-posCloudDark-text-primary" dir="ltr">
+                {formatNumber(occupiedTables, { locale, decimals: 0 })} / {formatNumber(totalTables, { locale, decimals: 0 })}
+              </div>
+              <div className="mt-3 flex items-center gap-2">
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+                  <div className="h-2 rounded-full bg-[#14B8A6]" style={{ width: `${totalTables > 0 ? Math.round((occupiedTables / totalTables) * 100) : 0}%` }} />
+                </div>
+                <span className="text-xs font-bold text-[#14B8A6]" dir="ltr">{totalTables > 0 ? Math.round((occupiedTables / totalTables) * 100) : 0}%</span>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -483,7 +679,7 @@ export function DashboardOverview() {
           Sefay's real Quick Actions (existing capability, no pos-cloud
           equivalent for inventory OverviewCard since Sefay has no
           bulk-stock aggregate loaded here — kept honest, not invented). ── */}
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-4">
+      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2 xl:grid-cols-4">
 
         <SectionCard className="lg:col-span-2">
           <SectionHeader
@@ -497,20 +693,20 @@ export function DashboardOverview() {
                 <AreaChart data={barData} margin={{ top: 10, right: 8, left: -20, bottom: 0 }}>
                   <defs>
                     <linearGradient id="salesFill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#2563eb" stopOpacity={0.25} />
-                      <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
+                      <stop offset="0%" stopColor="#14B8A6" stopOpacity={0.3} />
+                      <stop offset="100%" stopColor="#14B8A6" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid vertical={false} stroke="#e2e8f0" />
+                  <CartesianGrid vertical={false} stroke="#eef2f7" />
                   <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} reversed={isRTL} />
                   <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false}
                     tickFormatter={yAxisTickFormatter} orientation={isRTL ? 'right' : 'left'} />
                   <Tooltip
-                    contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', background: '#fff', color: '#0f172a', fontSize: 12 }}
+                    contentStyle={{ borderRadius: 12, border: '1px solid #99f6e4', background: '#fff', color: '#0f172a', fontSize: 12 }}
                     formatter={chartTooltipFormatter}
                   />
-                  <Area type="monotone" dataKey="value" stroke="#2563eb" strokeWidth={2.5} fill="url(#salesFill)"
-                    dot={{ r: 4, fill: '#2563eb', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6 }} isAnimationActive={false} />
+                  <Area type="monotone" dataKey="value" stroke="#14B8A6" strokeWidth={2.5} fill="url(#salesFill)"
+                    dot={{ r: 4, fill: '#14B8A6', strokeWidth: 2, stroke: '#fff' }} activeDot={{ r: 6, fill: '#14B8A6', stroke: '#fff', strokeWidth: 2 }} isAnimationActive={false} />
                 </AreaChart>
               </ResponsiveContainer>
             )}
@@ -624,15 +820,18 @@ export function DashboardOverview() {
                     <th className="pb-3 font-medium">{t('ov.invoice')}</th>
                     <th className="pb-3 font-medium">{t('ov.customer')}</th>
                     <th className="pb-3 font-medium">{t('ov.amount')}</th>
+                    <th className="pb-3 font-medium">{t('ov.paymentCol')}</th>
                     <th className="pb-3 font-medium">{t('ov.statusCol')}</th>
+                    <th className="pb-3 font-medium">{t('ov.dateTime')}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {invoiceRows.map((o) => (
                     <tr key={o.id} className="border-t border-posCloud-border dark:border-posCloudDark-border">
-                      <td className="py-3 font-semibold text-posCloud-primary">{o.invoice_no ?? `#${o.id.slice(-6).toUpperCase()}`}</td>
+                      <td className="py-3 font-semibold text-posCloud-primary"><Link href={`/${locale}/dashboard/orders`}>{o.invoice_no ?? `#${o.id.slice(-6).toUpperCase()}`}</Link></td>
                       <td className="py-3 text-posCloud-text-secondary dark:text-posCloudDark-text-secondary">{o.customer_name || '—'}</td>
                       <td className="py-3 font-semibold text-posCloud-text-primary dark:text-posCloudDark-text-primary">{formatNumber(o.total, { locale, decimals: 2 })} {currency}</td>
+                      <td className="py-3 text-posCloud-text-secondary dark:text-posCloudDark-text-secondary">{o.payment_method ? (PAYMENT_KEYS.includes(o.payment_method) ? tOrders(`payment_method.${o.payment_method}`) : o.payment_method) : '—'}</td>
                       <td className="py-3">
                         <span className={cn(
                           'px-2 py-0.5 rounded-full text-xs font-medium',
@@ -643,6 +842,7 @@ export function DashboardOverview() {
                           {o.status === 'completed' ? t('ov.paid') : o.status === 'pending' ? t('ov.due') : t('ov.cancelled')}
                         </span>
                       </td>
+                      <td className="whitespace-nowrap py-3 text-xs text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary" dir="ltr">{formatDateTime(o.created_at, locale)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -858,18 +1058,11 @@ export function DashboardOverview() {
         <SectionCard>
           <SectionHeader title={t('quickActions')} />
           <div className="grid grid-cols-2 gap-2.5">
-            {[
-              { label: t('newCustomer'), href: '/dashboard/customers', color: 'bg-posCloud-success' },
-              { label: t('newInvoice'), href: '/dashboard/pos', color: 'bg-posCloud-primary' },
-              { label: t('todayReport'), href: '/dashboard/reports', color: 'bg-posCloud-info' },
-              { label: t('newExpense'), href: '/dashboard/expenses-v2/expenses', color: 'bg-posCloud-warning' },
-            ].map((a, i) => (
-              <Link key={i} href={`/${locale}${a.href}`}
-                className="flex flex-col items-center gap-2 rounded-xl border border-posCloud-border dark:border-posCloudDark-border p-3 text-center transition-colors hover:bg-slate-100 dark:hover:bg-white/5">
-                <div className={cn('flex h-9 w-9 items-center justify-center rounded-lg', a.color)}>
-                  <Zap size={16} className="text-white" />
-                </div>
-                <span className="text-[11px] font-semibold text-posCloud-text-primary dark:text-posCloudDark-text-primary">{a.label}</span>
+            {quickActions.map((a) => (
+              <Link key={a.href} href={`/${locale}${a.href}`}
+                className="flex h-[84px] flex-col items-center justify-center gap-2 rounded-xl bg-slate-100/80 p-3 text-center transition-colors hover:bg-slate-200/70 dark:bg-white/5 dark:hover:bg-white/10">
+                <a.icon className="h-5 w-5 text-posCloud-primary" strokeWidth={1.75} />
+                <span className="text-[12px] font-semibold text-posCloud-text-primary dark:text-posCloudDark-text-primary">{a.label}</span>
               </Link>
             ))}
           </div>

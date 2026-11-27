@@ -44,7 +44,14 @@
     "branchInactive": "{name} (غير نشط)",
     "switchBranch": "التبديل إلى فرع",
     "mainBadge": "رئيسي",
-    "noBranchesAvailable": "لا توجد فروع متاحة"
+    "noBranchesAvailable": "لا توجد فروع متاحة",
+    "help": "مساعدة",
+    "helpTip": "اضغط Ctrl+K للبحث السريع عن الصفحات والفواتير والعملاء والمنتجات.",
+    "refresh": "تحديث",
+    "theme": "المظهر",
+    "language": "اللغة",
+    "openMenu": "فتح القائمة",
+    "logoutShort": "تسجيل الخروج"
   },
   "sidebar": {
     "menu": "القائمة",

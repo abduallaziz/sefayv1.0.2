@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import { useLocale, useTranslations } from 'next-intl'
 import { useEffect, useState } from 'react'
 import {
@@ -10,13 +10,18 @@ import {
   X, Zap, Truck, Warehouse, ClipboardList, PackageCheck, Boxes, SlidersHorizontal,
   ChevronDown, ArrowLeftRight, FileBarChart, Layers, ClipboardCheck, MapPin, ListChecks, LineChart, ShieldCheck, Forklift,
   Utensils, ChefHat, Car, CalendarClock, CalendarDays, Wallet, ClipboardCheck as LeavesIcon,
-  IdCard, Ticket, StickyNote, Calculator, Building2, Gift,
+  IdCard, Ticket, StickyNote, Calculator, Building2, Gift, Moon, Sun, Globe, LogOut,
 } from 'lucide-react'
 import { useAuthStore } from '@/core/auth/stores/auth.store'
 import { useBusinessType } from '@/shared/hooks/useBusinessType'
 import { useSubscription } from '@/features/settings/hooks/useSettings'
 import { useEntitlements } from '@/features/subscription-gate/useEntitlements'
 import { cn } from '@/lib/utils'
+import { useThemeStore } from '@/core/theme/stores/theme.store'
+import { useLogout } from '@/features/auth/hooks/use-auth'
+import { BranchSwitcher } from './BranchSwitcher'
+import { GlobalSearch } from './GlobalSearch'
+import { NotificationsBell } from './NotificationsBell'
 import type { NavKey } from '@/shared/config/business-type.config'
 
 // Nav keys that map to a gated feature. Anything absent here is always shown (core: POS, items, customers…).
@@ -138,9 +143,19 @@ const GROUP_STORAGE_PREFIX = 'sidebar.group.'
 
 export function DashboardSidebar({ open, onClose }: SidebarProps) {
   const t = useTranslations('sidebar')
+  const th = useTranslations('header')
+  const tu = useTranslations('users')
   const locale = useLocale()
   const pathname = usePathname()
+  const router = useRouter()
   const { user } = useAuthStore()
+  const { theme, toggle: toggleTheme } = useThemeStore()
+  const { mutate: logout } = useLogout()
+  const otherLocale = locale === 'ar' ? 'en' : 'ar'
+  const otherLabel = locale === 'ar' ? 'EN' : 'عربي'
+  const switchLocale = () => router.push(pathname.replace(`/${locale}`, `/${otherLocale}`))
+  const roleKey = user?.role ?? ''
+  const roleLabel = roleKey && tu.has(`roles.${roleKey}`) ? tu(`roles.${roleKey}`) : roleKey
   const { config } = useBusinessType()
   const { data: subData } = useSubscription()
   const { data: ent } = useEntitlements()
@@ -222,29 +237,39 @@ export function DashboardSidebar({ open, onClose }: SidebarProps) {
         />
       )}
 
-      {/* Sidebar — always docked at the inline-start edge (right in RTL, left in LTR) */}
+      {/* Sidebar — full height, docked at the inline-start edge (right in RTL, left in LTR).
+          Top and bottom blocks stay fixed; only the middle nav scrolls. */}
       <aside
         className={cn(
-          'fixed bottom-0 start-0 top-[66px] z-40 flex w-[260px] flex-col overflow-y-auto border-e border-posCloud-border dark:border-posCloudDark-border bg-posCloud-sidebar dark:bg-posCloudDark-sidebar transition-transform duration-300 ease-in-out',
-          'lg:sticky lg:top-[66px] lg:bottom-auto lg:h-[calc(100vh-66px)] lg:shrink-0 lg:translate-x-0',
+          'fixed inset-y-0 start-0 z-40 flex w-[272px] flex-col bg-[#0C447C] text-white transition-transform duration-300 ease-in-out',
+          'lg:static lg:shrink-0 lg:translate-x-0',
           open ? 'translate-x-0' : locale === 'ar' ? 'translate-x-full' : '-translate-x-full'
         )}
       >
-        {/* Mobile close */}
-        <div className="flex items-center justify-between border-b border-posCloud-border dark:border-posCloudDark-border px-4 py-3 lg:hidden">
-          <span className="text-sm font-semibold text-posCloud-text-secondary dark:text-posCloudDark-text-secondary">{t('menu')}</span>
-          <button
-            onClick={onClose}
-            className="flex h-[30px] w-[30px] items-center justify-center rounded-lg text-posCloud-text-secondary dark:text-posCloudDark-text-secondary hover:bg-slate-100 dark:hover:bg-white/5"
-          >
-            <X size={16} />
-          </button>
+        {/* Top: logo + branch + search */}
+        <div className="shrink-0 space-y-3 px-4 pb-3 pt-4">
+          <div className="flex items-center justify-between">
+            <Link href={`/${locale}/dashboard`} onClick={onClose} className="flex items-center gap-2 text-white no-underline">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" fill="#93c5fd" />
+              </svg>
+              <span className="text-[22px] font-extrabold tracking-tight">Sefay</span>
+              <span className="rounded-lg bg-white px-2 py-0.5 text-[11px] font-extrabold text-[#0C447C]">ERP</span>
+            </Link>
+            <button
+              onClick={onClose}
+              aria-label={t('menu')}
+              className="flex h-8 w-8 items-center justify-center rounded-lg text-white/80 hover:bg-white/10 lg:hidden"
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <BranchSwitcher variant="sidebar" />
+          <GlobalSearch variant="sidebar" />
         </div>
 
-        {/* Nav — px-4 py-6 matches pos-cloud's exact outer nav padding
-            (sidebar.tsx's <aside className="... px-4 py-6 ..."> wrapping
-            SidebarContent's <nav>). */}
-        <nav className="flex-1 overflow-y-auto px-4 pb-1 pt-6">
+        {/* Nav — the only scrolling region */}
+        <nav className="min-h-0 flex-1 overflow-y-auto px-4 py-1 sefay-scroll-dark">
           {visibleEntries.map((entry) => {
             if (entry.kind === 'item') {
               const item = entry.item
@@ -264,28 +289,26 @@ export function DashboardSidebar({ open, onClose }: SidebarProps) {
             const expanded = isExpanded(group)
             const GroupIcon = group.icon
             return (
-              <div key={group.key} className="mb-1">
+              <div key={group.key}>
                 <button
                   type="button"
                   onClick={() => toggleGroup(group)}
                   aria-expanded={expanded}
                   className={cn(
-                    'flex w-full items-center gap-3 rounded-xl px-4 py-3 text-[14px] transition-colors',
-                    groupActive
-                      ? 'bg-posCloud-primary font-semibold text-white shadow-sm shadow-posCloud-primary/30'
-                      : 'font-medium text-posCloud-text-secondary hover:bg-slate-100 hover:text-posCloud-text-primary dark:text-posCloudDark-text-secondary dark:hover:bg-white/5 dark:hover:text-posCloudDark-text-primary'
+                    'mb-1 flex h-11 w-full items-center gap-3 rounded-xl px-3.5 text-[14px] transition-colors',
+                    groupActive ? 'bg-white/10 font-semibold text-white' : 'font-medium text-white/90 hover:bg-white/10'
                   )}
                 >
-                  <GroupIcon size={18} strokeWidth={2} className="shrink-0" />
+                  <GroupIcon size={18} strokeWidth={1.75} className="shrink-0" />
                   <span className="flex-1 text-start">{t(`group.${group.key}`)}</span>
                   <ChevronDown
                     size={16}
-                    className={cn('shrink-0 transition-transform duration-200', expanded && 'rotate-180')}
+                    className={cn('shrink-0 opacity-70 transition-transform duration-200', expanded && 'rotate-180')}
                   />
                 </button>
 
                 {expanded && (
-                  <div className="mt-0.5 ps-3.5">
+                  <div className="mb-1 ms-3.5 border-s border-white/15 ps-2">
                     {group.children.map((item) => (
                       <NavLink
                         key={item.key}
@@ -304,54 +327,93 @@ export function DashboardSidebar({ open, onClose }: SidebarProps) {
           })}
         </nav>
 
-        {/* Subscription card */}
-        <div className="p-4">
-          <div className="rounded-2xl bg-posCloud-primary dark:bg-posCloudDark-navy-900 p-[17px]">
-            <div className="mb-3 flex items-center gap-[9px]">
-              <div className="flex h-[31px] w-[31px] items-center justify-center rounded-[10px] bg-white/20">
+        {/* Bottom: plan card, quick controls, account — fixed */}
+        <div className="shrink-0 space-y-3 px-4 pb-4 pt-3">
+          {/* Plan card */}
+          <div className="rounded-xl border border-white/15 bg-white/[0.06] p-3 [@media(max-height:760px)]:hidden">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/15">
                 <Zap size={16} className="text-white" />
               </div>
-              <div>
-                <div className="text-[10px] font-semibold tracking-wide text-white/70">
-                  {t('planLabel')}
-                </div>
-                <div className="text-[13px] font-bold text-white">
+              <div className="min-w-0 flex-1">
+                <div className="text-[10px] font-semibold tracking-wide text-white/70">{t('planLabel')}</div>
+                <div className="truncate text-[13px] font-bold text-white">
                   {planName ?? '—'}
                   {isTrialing && <> — {t('trial')}</>}
                   {!isValidSubscription && <> — {t(`subStatus.${subStatus ?? 'none'}`)}</>}
                 </div>
               </div>
+              <Link
+                href={`/${locale}/dashboard/settings/subscription`}
+                onClick={onClose}
+                className="shrink-0 rounded-lg bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#0C447C] no-underline hover:bg-white/90"
+              >
+                {t('upgrade')}
+              </Link>
             </div>
-
-            {/* Progress bar only makes sense as a trial countdown — hidden
-                for every other state instead of showing a fake fill. */}
+            {/* Progress bar only makes sense as a trial countdown — hidden otherwise instead of a fake fill. */}
             {isTrialing && (
-              <div className="mb-[7px] h-1.5 overflow-hidden rounded-full bg-white/20">
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-white/20">
                 <div className="h-1.5 w-2/3 rounded-full bg-white" />
               </div>
             )}
-
             {isTrialing && trialDaysLeft !== null ? (
-              <div className="text-[11px] text-white/75">
-                {t('planDaysLeft', { days: trialDaysLeft })}
-              </div>
+              <div className="mt-1.5 text-[11px] text-white/75">{t('planDaysLeft', { days: trialDaysLeft })}</div>
             ) : !isValidSubscription ? (
-              <div className="text-[11px] text-white/75">
-                {t('subscriptionInactive')}
-              </div>
+              <div className="mt-1.5 text-[11px] text-white/75">{t('subscriptionInactive')}</div>
             ) : null}
+          </div>
 
-            <Link
-              href={`/${locale}/dashboard/settings/subscription`}
-              className="mt-[13px] flex items-center justify-center gap-1.5 rounded-[11px] bg-white/20 py-2 text-xs font-bold text-white no-underline hover:bg-white/25"
+          {/* Notifications / theme / language */}
+          <div className="grid grid-cols-3 gap-2">
+            <NotificationsBell variant="sidebar" />
+            <SquareButton
+              onClick={toggleTheme}
+              label={th('theme')}
+              ariaLabel={theme === 'dark' ? th('lightMode') : th('darkMode')}
+              icon={theme === 'dark' ? Sun : Moon}
+            />
+            <SquareButton onClick={switchLocale} label={th('language')} ariaLabel={otherLabel} icon={Globe} />
+          </div>
+
+          {/* Account */}
+          <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.06] p-2.5">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-[#0C447C]">
+              {user?.name?.[0]?.toUpperCase() ?? 'U'}
+            </div>
+            <div className="min-w-0 flex-1" title={user?.email ?? undefined}>
+              <div className="truncate text-sm font-bold text-white">{user?.name ?? '...'}</div>
+              <div className="truncate text-xs text-white/70">{roleLabel}</div>
+            </div>
+            <button
+              type="button"
+              onClick={() => logout()}
+              aria-label={th('logout')}
+              title={th('logout')}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/85 transition-colors hover:bg-white/10"
             >
-              {t('upgrade')}
-              <Zap size={14} />
-            </Link>
+              <LogOut size={18} className="rtl:rotate-180" />
+            </button>
           </div>
         </div>
       </aside>
     </>
+  )
+}
+
+function SquareButton({
+  onClick, label, ariaLabel, icon: Icon,
+}: { onClick: () => void; label: string; ariaLabel: string; icon: React.ElementType }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ariaLabel}
+      className="flex h-[68px] w-full flex-col items-center justify-center gap-1 rounded-xl border border-white/15 bg-white/[0.06] text-[11px] font-medium text-white transition-colors hover:bg-white/10"
+    >
+      <Icon size={20} strokeWidth={1.75} />
+      <span>{label}</span>
+    </button>
   )
 }
 
@@ -370,14 +432,14 @@ function NavLink({ href, label, icon: Icon, active, onClick, compact }: NavLinkP
       href={href}
       onClick={onClick}
       className={cn(
-        'mb-1 flex items-center gap-3 rounded-xl transition-colors',
-        compact ? 'px-4 py-2.5 text-[13px]' : 'px-4 py-3 text-[14px]',
+        'mb-1 flex items-center gap-3 rounded-xl px-3.5 transition-colors',
+        compact ? 'h-10 text-[13px]' : 'h-11 text-[14px]',
         active
-          ? 'bg-posCloud-primary font-semibold text-white shadow-sm shadow-posCloud-primary/30'
-          : 'font-medium text-posCloud-text-secondary hover:bg-slate-100 hover:text-posCloud-text-primary dark:text-posCloudDark-text-secondary dark:hover:bg-white/5 dark:hover:text-posCloudDark-text-primary'
+          ? 'bg-white font-semibold text-[#0C447C]'
+          : 'font-medium text-white/90 hover:bg-white/10'
       )}
     >
-      <Icon size={compact ? 16 : 18} strokeWidth={2} className="shrink-0" />
+      <Icon size={compact ? 16 : 18} strokeWidth={1.75} className="shrink-0" />
       <span className="flex-1">{label}</span>
     </Link>
   )

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useLocale, useTranslations } from 'next-intl'
 import { useRouter } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -24,7 +25,7 @@ interface Result {
 const norm = (s: string) => s.toLowerCase().trim()
 
 /** Header search box + Ctrl/Cmd+K palette: pages, orders (invoice no), customers, items. */
-export function GlobalSearch({ variant }: { variant: 'icon' | 'bar' }) {
+export function GlobalSearch({ variant }: { variant: 'icon' | 'bar' | 'sidebar' }) {
   const t = useTranslations('header')
   const ts = useTranslations('sidebar')
   const locale = useLocale()
@@ -38,7 +39,7 @@ export function GlobalSearch({ variant }: { variant: 'icon' | 'bar' }) {
   const dq = useDebouncedValue(q, 300)
 
   useEffect(() => {
-    if (variant !== 'bar') return
+    if (variant === 'icon') return
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault()
@@ -139,7 +140,20 @@ export function GlobalSearch({ variant }: { variant: 'icon' | 'bar' }) {
 
   return (
     <>
-      {variant === 'icon' ? (
+      {variant === 'sidebar' ? (
+        <button
+          type="button"
+          onClick={openPalette}
+          aria-label={t('search')}
+          className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-white/15 bg-white/[0.06] px-3.5 text-start text-white transition-colors hover:bg-white/10"
+        >
+          <Search size={16} className="shrink-0 opacity-80" />
+          <span className="flex-1 truncate text-[13px] text-white/70">{t('search')}</span>
+          <kbd suppressHydrationWarning className="shrink-0 rounded-md border border-white/20 bg-white/10 px-1.5 py-0.5 text-[10px] text-white/80">
+            {isMac ? '⌘K' : 'Ctrl K'}
+          </kbd>
+        </button>
+      ) : variant === 'icon' ? (
         <button
           type="button"
           onClick={openPalette}
@@ -162,7 +176,7 @@ export function GlobalSearch({ variant }: { variant: 'icon' | 'bar' }) {
           </kbd>
         </button>
       )}
-      {open && (
+      {open && typeof document !== 'undefined' && createPortal(
         <div
           className="fixed inset-0 z-[1100] flex items-start justify-center bg-black/40 p-4 pt-[12vh]"
           onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
@@ -213,7 +227,8 @@ export function GlobalSearch({ variant }: { variant: 'icon' | 'bar' }) {
               )}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   )

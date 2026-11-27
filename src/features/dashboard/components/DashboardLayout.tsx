@@ -2,10 +2,10 @@
 
 import { useState, useEffect } from 'react'
 import { DashboardSidebar } from './DashboardSidebar'
-import { DashboardHeader } from './DashboardHeader'
 import { ThemeProvider } from '@/core/theme/components/ThemeProvider'
 import { useTenantAuth } from '@/core/auth/hooks/useTenantAuth'
 import { useTranslations } from 'next-intl'
+import { Menu } from 'lucide-react'
 import { settingsApi } from '@/features/settings/api/settings.api'
 import { useTenantStore } from '@/core/tenant/stores/tenant.store'
 import { RealtimeProvider } from '@/core/realtime/RealtimeProvider'
@@ -19,6 +19,7 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { isLoading, isAuthenticated } = useTenantAuth()
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const t = useTranslations('common')
+  const th = useTranslations('header')
   const setCurrency = useTenantStore((s) => s.setCurrency)
   const [profileLoaded, setProfileLoaded] = useState(false)
   const role = useAuthStore((s) => s.user?.role)
@@ -27,7 +28,8 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
   // Plan ended (and enforcement is on for this tenant): every page is blocked behind the renewal popup.
   const locked = !!ent?.enforced && ent.locked
   const isOwner = role === 'owner'
-  const showBanner = !!ent?.enforced && !ent.locked && ent.show_countdown && (isOwner || role === 'manager')
+  // Only inside the last 30 days (30..0); beyond that no banner and no reserved space.
+  const showBanner = !!ent?.enforced && !ent.locked && ent.show_countdown && ent.days_left != null && ent.days_left <= 30 && (isOwner || role === 'manager')
 
   useEffect(() => {
     if (!isAuthenticated || profileLoaded) return
@@ -58,19 +60,28 @@ export function DashboardLayout({ children }: { children: React.ReactNode }) {
     <ThemeProvider>
       <RealtimeProvider />
       <ShiftReportHost />
-      <div className="min-h-screen bg-posCloud-background dark:bg-posCloudDark-background">
-        <DashboardHeader onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+      <div className="flex h-screen overflow-hidden bg-[#F6F8FB] dark:bg-posCloudDark-background">
+        <DashboardSidebar
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
+        />
 
-        <div className="relative flex h-[calc(100vh-66px)]">
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Mobile-only strip: the sidebar is a drawer below lg, so it needs a trigger. */}
+          <div className="flex h-12 shrink-0 items-center gap-3 border-b border-posCloud-border bg-posCloud-surface px-3 dark:border-posCloudDark-border dark:bg-posCloudDark-surface lg:hidden">
+            <button
+              onClick={() => setSidebarOpen(true)}
+              aria-label={th('openMenu')}
+              className="flex h-8 w-8 items-center justify-center rounded-lg border border-posCloud-border text-posCloud-text-secondary dark:border-posCloudDark-border dark:text-posCloudDark-text-secondary"
+            >
+              <Menu size={18} />
+            </button>
+            <span className="text-base font-extrabold text-[#0C447C] dark:text-white">Sefay</span>
+          </div>
 
-          <DashboardSidebar
-            open={sidebarOpen}
-            onClose={() => setSidebarOpen(false)}
-          />
-
-          <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
+          <main className="sefay-scroll min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 lg:p-6">
             {showBanner && ent && (
-              <div className="-mx-4 -mt-4 mb-4 lg:-mx-6 lg:-mt-6">
+              <div className="mx-auto mb-4 max-w-[1400px]">
                 <SubscriptionBanner ent={ent} onRenew={() => setRenewOpen(true)} />
               </div>
             )}
