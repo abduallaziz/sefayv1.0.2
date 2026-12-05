@@ -1,9 +1,10 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { useTranslations } from 'next-intl'
+import { useLocale, useTranslations } from 'next-intl'
 import { toast } from 'sonner'
-import { Car, ArrowRight, RotateCcw, X, Plus } from 'lucide-react'
+import Link from 'next/link'
+import { Car, ArrowRight, RotateCcw, X, Plus, Settings } from 'lucide-react'
 import { useAuthStore } from '@/core/auth/stores/auth.store'
 import { useBranchContext } from '@/core/branch/useBranchContext'
 import { useUsers } from '@/features/users/hooks/useUsers'
@@ -51,6 +52,7 @@ export function QueuePage() {
   const { currentBranchId } = useBranchContext()
   const branchId = currentBranchId ?? ''
   const canRewash = REWASH_ROLES.includes(user?.role ?? '')
+  const locale = useLocale()
 
   const { data: board, isLoading } = useWashBoard(branchId)
   const { data: users = [] } = useUsers()
@@ -106,6 +108,12 @@ export function QueuePage() {
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('title')}</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{t('subtitle')}</p>
         </div>
+        {canRewash && (
+          <Link href="/dashboard/queue/settings" className="ms-auto inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800">
+            <Settings className="h-4 w-4" aria-hidden />
+            {locale === 'en' ? 'Queue settings' : 'إعدادات الطابور'}
+          </Link>
+        )}
       </div>
 
       <form onSubmit={submit} className="flex flex-wrap items-end gap-2">

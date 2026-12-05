@@ -6,6 +6,8 @@ const withNextIntl = createNextIntlPlugin()
 const API_ORIGIN = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1'
 
 const nextConfig: NextConfig = {
+  // Dev only: lets a phone on the same Wi-Fi load the dev scripts (otherwise the page shows but stays dead).
+  allowedDevOrigins: ['192.168.100.8'],
   typescript: {
     ignoreBuildErrors: true,
   },
