@@ -133,6 +133,17 @@ export function useUpdateCategory() {
   });
 }
 
+export function useReorderCategories() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => itemsApi.reorderCategories(ids),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['categories'] })
+      qc.invalidateQueries({ queryKey: ['items'] })
+    },
+  })
+}
+
 export function useDeleteCategory() {
   const qc = useQueryClient();
   return useMutation({

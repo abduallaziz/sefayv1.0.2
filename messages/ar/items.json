@@ -58,6 +58,8 @@
   "categoryName": "اسم الفئة",
   "categoryNameRequired": "اسم الفئة مطلوب",
   "noCategories": "لا توجد فئات بعد",
+  "moveUp": "نقل لأعلى",
+  "moveDown": "نقل لأسفل",
   "editCategory": "تعديل الفئة",
   "deleteCategory": "حذف الفئة",
   "deleteCategoryConfirm": "هل تريد حذف هذه الفئة؟",

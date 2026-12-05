@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
-import { X, Plus, Trash2, Pencil, Check } from 'lucide-react'
-import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory } from '../hooks/useItems'
+import { X, Plus, Trash2, Pencil, Check, ChevronUp, ChevronDown } from 'lucide-react'
+import { useCategories, useCreateCategory, useUpdateCategory, useDeleteCategory, useReorderCategories } from '../hooks/useItems'
 import { Button } from '@/shared/ui/button'
 import { ConfirmDialog } from '@/shared/ui/confirm-dialog'
 import { useEscapeClose } from '@/shared/hooks/useEscapeClose'
@@ -24,6 +24,7 @@ export function CategoriesModal({ open, onClose }: Props) {
   const createCategory = useCreateCategory()
   const updateCategory = useUpdateCategory()
   const deleteCategory = useDeleteCategory()
+  const reorderCategories = useReorderCategories()
 
   const [name, setName] = useState('')
   const [type, setType] = useState<CatType>('service')
@@ -40,6 +41,15 @@ export function CategoriesModal({ open, onClose }: Props) {
   const visible = categories.filter((c) => c.type === 'product' || c.type === 'service')
 
   const fail = () => setError(t('categoryError'))
+
+  const move = (index: number, dir: -1 | 1) => {
+    const target = index + dir
+    if (target < 0 || target >= visible.length) return
+    const ids = visible.map((c) => c.id)
+    ;[ids[index], ids[target]] = [ids[target], ids[index]]
+    setError(null)
+    reorderCategories.mutate(ids, { onError: fail })
+  }
 
   const handleAdd = () => {
     const value = name.trim()
@@ -91,7 +101,7 @@ export function CategoriesModal({ open, onClose }: Props) {
           ) : visible.length === 0 ? (
             <p className="text-sm text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary text-center py-4">{t('noCategories')}</p>
           ) : (
-            visible.map((c) => (
+            visible.map((c, index) => (
               <div key={c.id} className="flex items-center justify-between gap-2 p-3 rounded-lg border border-posCloud-border dark:border-posCloudDark-border bg-posCloud-background dark:bg-posCloudDark-background">
                 {editId === c.id ? (
                   <>
@@ -129,6 +139,26 @@ export function CategoriesModal({ open, onClose }: Props) {
                       <p className="text-xs text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary">{t(c.type)}</p>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        aria-label={t('moveUp')}
+                        title={t('moveUp')}
+                        disabled={index === 0 || reorderCategories.isPending}
+                        onClick={() => move(index, -1)}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      >
+                        <ChevronUp className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t('moveDown')}
+                        title={t('moveDown')}
+                        disabled={index === visible.length - 1 || reorderCategories.isPending}
+                        onClick={() => move(index, 1)}
+                        className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors disabled:opacity-30 disabled:pointer-events-none"
+                      >
+                        <ChevronDown className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         aria-label={t('editCategory')}

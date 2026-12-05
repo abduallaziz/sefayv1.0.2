@@ -218,6 +218,8 @@ export const itemsApi = {
     apiClient.post<Category>('/categories', dto),
   updateCategory: (id: string, dto: { name: string }) =>
     apiClient.patch<Category>(`/categories/${id}`, dto),
+  reorderCategories: (ids: string[]) =>
+    apiClient.put<{ ok: boolean }>('/categories/reorder', { ids }),
   deleteCategory: (id: string) => apiClient.delete<void>(`/categories/${id}`),
 
   getVariants: (itemId: string) =>

@@ -58,6 +58,8 @@
   "categoryName": "Category name",
   "categoryNameRequired": "Category name is required",
   "noCategories": "No categories yet",
+  "moveUp": "Move up",
+  "moveDown": "Move down",
   "editCategory": "Edit category",
   "deleteCategory": "Delete category",
   "deleteCategoryConfirm": "Delete this category?",
