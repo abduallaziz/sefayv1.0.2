@@ -211,6 +211,11 @@ export const itemsApi = {
   delete: (id: string) => apiClient.delete<void>(`/items/${id}`),
 
   getCategories: () => apiClient.get<Category[]>('/categories'),
+  createCategory: (dto: { name: string; type: 'product' | 'service' }) =>
+    apiClient.post<Category>('/categories', dto),
+  updateCategory: (id: string, dto: { name: string }) =>
+    apiClient.patch<Category>(`/categories/${id}`, dto),
+  deleteCategory: (id: string) => apiClient.delete<void>(`/categories/${id}`),
 
   getVariants: (itemId: string) =>
     apiClient.get<ItemVariant[]>(`/items/${itemId}/variants`),

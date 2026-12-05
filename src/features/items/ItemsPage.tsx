@@ -7,7 +7,7 @@ import { useTranslations, useLocale } from 'next-intl';
 import Link from 'next/link';
 import {
   Plus, Package, ChevronDown, Download, Star, ListChecks,
-  CheckCircle2, AlertTriangle, Layers, Wallet,
+  CheckCircle2, AlertTriangle, Layers, Wallet, Tags,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/shared/ui/button';
@@ -34,6 +34,7 @@ import { itemsApi } from './api/items.api';
 import { ItemFiltersBar } from './components/ItemFilters';
 import { ItemsTable } from './components/ItemsTable';
 import { ItemFormModal } from './components/ItemFormModal';
+import { CategoriesModal } from './components/CategoriesModal';
 import { VariantsModal } from './components/VariantsModal';
 import { BarcodesModal } from './components/BarcodesModal';
 import { PackagingAttributesModal } from './components/PackagingAttributesModal';
@@ -150,6 +151,7 @@ export function ItemsPage() {
   const deleteVariant = useDeleteVariant();
 
   const [formOpen, setFormOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
   const [variantsOpen, setVariantsOpen] = useState(false);
   const [barcodesOpen, setBarcodesOpen] = useState(false);
   const [packagingOpen, setPackagingOpen] = useState(false);
@@ -350,6 +352,10 @@ export function ItemsPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            <Button variant="outline" className="px-5" onClick={() => setCategoriesOpen(true)}>
+              <Tags className="w-4 h-4" />
+              {t('manageCategories')}
+            </Button>
             <Button variant="outline" className="px-5" onClick={handleExport} disabled={exporting}>
               <Download className="w-4 h-4" />
               {exporting ? t('exporting') : t('export')}
@@ -483,6 +489,7 @@ export function ItemsPage() {
         isLoading={createItem.isPending || updateItem.isPending}
         serverError={(selectedItem ? updateItem.error : createItem.error)?.message ?? null}
       />
+      <CategoriesModal open={categoriesOpen} onClose={() => setCategoriesOpen(false)} />
       <VariantsModal
         open={variantsOpen}
         onClose={() => { setVariantsOpen(false); setSelectedItem(null); }}
