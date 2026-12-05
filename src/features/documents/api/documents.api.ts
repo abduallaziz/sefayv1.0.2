@@ -19,7 +19,7 @@ const API_BASE = '/api/v1'
 
 // apiClient only speaks JSON; PDFs (binary) and uploads (multipart) need a raw fetch that still
 // carries the session token and refreshes it once on 401, exactly like apiClient does.
-async function rawFetch(path: string, init: RequestInit): Promise<Response> {
+export async function rawFetch(path: string, init: RequestInit): Promise<Response> {
   const { useAuthStore } = await import('@/core/auth/stores/auth.store')
   const doFetch = (token: string | null) =>
     fetch(`${API_BASE}${path}`, {

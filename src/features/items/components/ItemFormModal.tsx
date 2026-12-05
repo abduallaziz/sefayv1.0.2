@@ -1,15 +1,34 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X } from 'lucide-react';
+import { X, ImagePlus, Trash2, Loader2 } from 'lucide-react';
 import type { Item, Category, ItemType, CreateItemDTO } from '../types/item.types';
 import { Button } from '@/shared/ui/button';
 import { parseStrictNumber, normalizeDigits } from '@/lib/number-input';
 import { useEscapeClose } from '@/shared/hooks/useEscapeClose';
+import { itemsApi } from '../api/items.api';
+
+// Phone photos are 3-8 MB; the cashier card shows ~180px. Shrink on the device before upload.
+const MAX_IMAGE_SIDE = 900;
+async function shrinkImage(file: File): Promise<File> {
+  try {
+    const bmp = await createImageBitmap(file);
+    const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size <= 1_000_000) return file;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', 0.85));
+    return blob ? new File([blob], 'item.jpg', { type: 'image/jpeg' }) : file;
+  } catch {
+    return file; // not decodable here: let the server decide
+  }
+}
 
 export const MAX_ITEM_PRICE = 99_999_999;
 
@@ -77,7 +96,11 @@ const labelClass = "block text-xs font-medium text-posCloud-text-secondary dark:
 export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'product', categories, isLoading, serverError }: Props) {
   const t = useTranslations('items');
 
-  const { register, handleSubmit, reset, control, formState: { errors } } = useForm<FormInput, unknown, FormOutput>({
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const { register, handleSubmit, reset, control, setValue, watch, formState: { errors } } = useForm<FormInput, unknown, FormOutput>({
     resolver: zodResolver(schema),
     defaultValues: {
       has_inventory: false,
@@ -108,6 +131,23 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
   }, [item, defaultType, reset, open]);
 
   useEscapeClose(open, onClose);
+
+  const imageUrl = watch('image_url') ?? '';
+  const onPickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0];
+    e.target.value = '';
+    if (!f) return;
+    setUploadError(null);
+    setUploading(true);
+    try {
+      const url = await itemsApi.uploadImage(await shrinkImage(f));
+      setValue('image_url', url, { shouldDirty: true, shouldValidate: true });
+    } catch {
+      setUploadError(t('imageUploadFailed'));
+    } finally {
+      setUploading(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -213,6 +253,28 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
           </div>
 
           <div>
+            <label className={labelClass}>{t('itemImage')}</label>
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-16 h-16 rounded-lg border border-posCloud-border dark:border-posCloudDark-border bg-posCloud-background dark:bg-posCloudDark-background overflow-hidden flex items-center justify-center shrink-0">
+                {imageUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={imageUrl} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <ImagePlus className="w-6 h-6 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary" aria-hidden />
+                )}
+              </div>
+              <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onPickImage} />
+              <Button type="button" variant="outline" size="sm" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                {uploading ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden /> : <ImagePlus className="w-4 h-4" aria-hidden />}
+                <span className="ms-1.5">{uploading ? t('uploadingImage') : imageUrl ? t('changeImage') : t('uploadImage')}</span>
+              </Button>
+              {imageUrl && !uploading && (
+                <button type="button" aria-label={t('removeImage')} onClick={() => setValue('image_url', '', { shouldDirty: true, shouldValidate: true })} className="p-2 rounded-lg text-posCloud-danger hover:bg-posCloud-danger/10">
+                  <Trash2 className="w-4 h-4" aria-hidden />
+                </button>
+              )}
+            </div>
+            {uploadError && <p className="text-xs text-posCloud-danger mb-1">{uploadError}</p>}
             <label className={labelClass}>{t('imageUrl')}</label>
             <input type="url" dir="ltr" placeholder="https://" {...register('image_url')} className={inputClass} />
             {errors.image_url && <p className="text-xs text-posCloud-danger mt-1">{t('imageUrlInvalid')}</p>}

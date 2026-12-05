@@ -175,7 +175,17 @@ const buildItemsQuery = (q: ItemsQuery) => {
   return qs ? `?${qs}` : '';
 };
 
+/** Uploads a product photo (PNG/JPEG/WEBP, <= 5MB) and returns its public URL for `image_url`. */
+async function uploadItemImage(file: File): Promise<string> {
+  const { rawFetch } = await import('@/features/documents/api/documents.api');
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await rawFetch('/items/images', { method: 'POST', body: fd });
+  return ((await res.json()) as { url: string }).url;
+}
+
 export const itemsApi = {
+  uploadImage: uploadItemImage,
   /**
    * Lookup form — returns a bare array so the existing consumers (POS grid,
    * and the item dropdowns in adjustments / goods-receipts / purchase-orders /
