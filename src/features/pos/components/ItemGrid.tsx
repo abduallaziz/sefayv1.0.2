@@ -13,6 +13,7 @@ import { itemsApi } from '@/features/items/api/items.api'
 import type { ItemVariant } from '@/features/items/types/item.types'
 import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
+import { normalizeDigits, parseStrictNumber } from '@/lib/number-input'
 import { useOpenDrawer } from '@/features/shifts/hooks/useShifts'
 
 // Sefay's real Item model has no image_url field anywhere (confirmed — no
@@ -68,13 +69,14 @@ function ProductImage({ item }: { item: POSItem }) {
 // Vertical product card: photo on top, then name / price / quick-add "+". The
 // whole card is the click target. Memoized so adding to the cart re-renders
 // only the cart, not every card in the grid.
-const ProductCard = memo(function ProductCard({ item, currency, onPick, serviceLabel, multipleLabel, outOfStockLabel }: {
+const ProductCard = memo(function ProductCard({ item, currency, onPick, serviceLabel, multipleLabel, outOfStockLabel, openPriceLabel }: {
   item: POSItem
   currency: string
   onPick: (item: POSItem) => void
   serviceLabel: string
   multipleLabel: string
   outOfStockLabel: string
+  openPriceLabel: string
 }) {
   const hasImage = !!item.image_url
   const out = !!item.out_of_stock
@@ -112,7 +114,7 @@ const ProductCard = memo(function ProductCard({ item, currency, onPick, serviceL
           {item.name_ar}
         </p>
         <div className="ms-auto flex shrink-0 items-center gap-1.5">
-          <span className="text-[11px] font-bold text-posCloud-primary">{formatNumber(item.price)} {currency}</span>
+          <span className="text-[11px] font-bold text-posCloud-primary">{item.is_open_price ? openPriceLabel : <>{formatNumber(item.price)} {currency}</>}</span>
         </div>
       </div>
     </button>
@@ -125,6 +127,66 @@ interface Props {
   heldOrdersCount?: number
   /** Rendered next to the product grid, below the full-width top controls. */
   aside?: React.ReactNode
+}
+
+// Open-price item: the cashier types the price (> 0) before the item joins the cart.
+function OpenPriceModal({ item, onConfirm, onClose, t }: {
+  item: POSItem
+  onConfirm: (price: number) => void
+  onClose: () => void
+  t: ReturnType<typeof useTranslations>
+}) {
+  const currency = useCurrencyDisplay()
+  const [value, setValue] = useState('')
+  const [invalid, setInvalid] = useState(false)
+
+  const submit = () => {
+    const n = parseStrictNumber(value)
+    if (n === null || !Number.isFinite(n) || n <= 0) {
+      setInvalid(true)
+      return
+    }
+    onConfirm(n)
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[400] flex items-center justify-center p-4">
+      <div className="bg-posCloud-surface dark:bg-posCloudDark-surface border border-posCloud-border dark:border-posCloudDark-border rounded-2xl p-5 w-full max-w-sm">
+        <h3 className="font-semibold text-lg text-posCloud-text-primary dark:text-posCloudDark-text-primary mb-1">{item.name_ar}</h3>
+        <p className="text-sm text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary mb-3">{t('openPrice.title')}</p>
+        <label className="block text-xs text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary mb-1">
+          {t('openPrice.label')} ({currency})
+        </label>
+        <input
+          autoFocus
+          type="text"
+          inputMode="decimal"
+          lang="en"
+          dir="ltr"
+          value={value}
+          onChange={(e) => { setValue(normalizeDigits(e.target.value)); setInvalid(false) }}
+          onKeyDown={(e) => { if (e.key === 'Enter') submit() }}
+          placeholder="0.00"
+          className="w-full px-3 py-2 rounded-lg border border-posCloud-border dark:border-posCloudDark-border bg-posCloud-background dark:bg-posCloudDark-background text-posCloud-text-primary dark:text-posCloudDark-text-primary"
+        />
+        {invalid && <p className="text-xs text-posCloud-danger mt-1">{t('openPrice.invalid')}</p>}
+        <div className="flex gap-2 mt-3">
+          <button
+            className="flex-1 py-2 bg-posCloud-primary text-white rounded-lg text-sm font-semibold"
+            onClick={submit}
+          >
+            {t('openPrice.confirm')}
+          </button>
+          <button
+            className="flex-1 py-2 border border-posCloud-border dark:border-posCloudDark-border text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary rounded-lg text-sm"
+            onClick={onClose}
+          >
+            {t('openPrice.cancel')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 function VariantModal({ item, onAddItem, onClose, t }: {
@@ -203,6 +265,7 @@ export function ItemGrid({ onAddItem, onOpenHeldOrders, heldOrdersCount = 0, asi
   const [barcodeTouched, setBarcodeTouched] = useState(false)
   const [activeCategory, setActiveCategory] = useState('all')
   const [variantModal, setVariantModal] = useState<POSItem | null>(null)
+  const [openPriceModal, setOpenPriceModal] = useState<POSItem | null>(null)
   // The catalog can hold thousands of items; rendering every card at once
   // makes the page huge and slow, so the grid shows a batch at a time.
   const PAGE_SIZE = 60
@@ -242,6 +305,7 @@ export function ItemGrid({ onAddItem, onOpenHeldOrders, heldOrdersCount = 0, asi
       category: i.category_id ?? 'other',
       type: i.type,
       has_variants: i.has_variants,
+      is_open_price: i.is_open_price === true,
       variants: [],
       image_url: i.image_url ?? undefined,
       category_name: i.category_name ?? undefined,
@@ -283,7 +347,9 @@ export function ItemGrid({ onAddItem, onOpenHeldOrders, heldOrdersCount = 0, asi
       toast.error(outOfStockMsg, { id: 'pos-out-of-stock' })
       return
     }
-    if (item.has_variants) {
+    if (item.is_open_price) {
+      setOpenPriceModal(item)
+    } else if (item.has_variants) {
       setVariantModal(item)
     } else {
       onAddItemRef.current(item)
@@ -550,6 +616,7 @@ export function ItemGrid({ onAddItem, onOpenHeldOrders, heldOrdersCount = 0, asi
               serviceLabel={t('service')}
               multipleLabel={t('multiple')}
               outOfStockLabel={t('outOfStock')}
+              openPriceLabel={t('openPrice.badge')}
             />
           ))}
           {filtered.length > visibleCount && (
@@ -566,6 +633,15 @@ export function ItemGrid({ onAddItem, onOpenHeldOrders, heldOrdersCount = 0, asi
       </div>
       {aside}
       </div>
+
+      {openPriceModal && (
+        <OpenPriceModal
+          item={openPriceModal}
+          onConfirm={(price) => { onAddItem({ ...openPriceModal, price }); setOpenPriceModal(null) }}
+          onClose={() => setOpenPriceModal(null)}
+          t={t}
+        />
+      )}
 
       {variantModal && (
         <VariantModal

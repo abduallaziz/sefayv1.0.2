@@ -51,6 +51,7 @@
   "rent": "Rent",
   "hasInventory": "Track Inventory",
   "hasVariants": "Has Variants",
+  "openPrice": "Open price (cashier sets it at sale)",
   "noCategory": "No Category",
   "manageCategories": "Manage Categories",
   "addCategory": "Add Category",

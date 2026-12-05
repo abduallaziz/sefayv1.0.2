@@ -6,6 +6,8 @@ export interface POSItem {
   category: string
   type: 'product' | 'service' | 'custom' | 'raw_material' | 'semi_finished' | 'finished_goods' | 'asset' | 'consumable'
   has_variants: boolean
+  // Open price: the cashier enters the price when adding it to the cart.
+  is_open_price?: boolean
   variants?: POSVariant[]
   image_url?: string
   category_name?: string

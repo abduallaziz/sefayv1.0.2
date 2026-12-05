@@ -51,6 +51,7 @@
   "rent": "تأجير",
   "hasInventory": "تتبع المخزون",
   "hasVariants": "له متغيرات",
+  "openPrice": "سعر مفتوح (يحدده الكاشير عند البيع)",
   "noCategory": "بدون فئة",
   "manageCategories": "إدارة الفئات",
   "addCategory": "إضافة فئة",

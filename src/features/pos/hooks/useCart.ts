@@ -83,8 +83,9 @@ export function useCart(taxRate: number = 0, taxInclusive: boolean = false) {
   }, [])
 
   const addItem = useCallback((item: POSItem, variant?: POSVariant) => {
-    const cartId = variant ? `${item.id}_${variant.id}` : item.id
     const unitPrice = item.price + (variant?.price_adjustment ?? 0)
+    // An open-price item keeps one cart line per entered price, so two entries at different prices never merge.
+    const cartId = variant ? `${item.id}_${variant.id}` : item.is_open_price ? `${item.id}@${unitPrice}` : item.id
 
     setCartItems((prev) => {
       const existing = prev.find((ci) => ci.id === cartId)

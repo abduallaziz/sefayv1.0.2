@@ -61,6 +61,7 @@ const schema = z.object({
   category_id: z.string().optional(),
   has_inventory: z.boolean(),
   has_variants: z.boolean(),
+  is_open_price: z.boolean(),
   sku: z.string().trim().max(64, 'skuTooLong').optional(),
   image_url: z
     .string()
@@ -105,6 +106,7 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
     defaultValues: {
       has_inventory: false,
       has_variants: false,
+      is_open_price: false,
       type: 'product' as const,
       operation_type: 'sell' as const,
       price: '',
@@ -121,11 +123,12 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
         category_id: item.category_id ?? undefined,
         has_inventory: item.has_inventory,
         has_variants: item.has_variants,
+        is_open_price: item.is_open_price ?? false,
         sku: item.sku ?? '',
         image_url: item.image_url ?? '',
       });
     } else {
-      reset({ name: '', category_id: '', has_inventory: false, has_variants: false, type: defaultType, operation_type: 'sell', price: '', sku: '', image_url: '' });
+      reset({ name: '', category_id: '', has_inventory: false, has_variants: false, is_open_price: false, type: defaultType, operation_type: 'sell', price: '', sku: '', image_url: '' });
     }
     // `open` is a dependency so re-opening the create dialog always starts from an empty form.
   }, [item, defaultType, reset, open]);
@@ -133,6 +136,7 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
   useEscapeClose(open, onClose);
 
   const imageUrl = watch('image_url') ?? '';
+  const isOpenPrice = watch('is_open_price');
   const onPickImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -154,6 +158,8 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
   const handleFormSubmit = (data: FormOutput) => {
     const { sku, image_url, ...rest } = data;
     const payload: CreateItemDTO = { ...rest, category_id: data.category_id || undefined };
+    // Sent only when it matters (turned on, or an existing open item turned off).
+    if (!rest.is_open_price && !item?.is_open_price) delete payload.is_open_price;
     const originalImage = item?.image_url ?? '';
     if ((image_url ?? '') !== originalImage) payload.image_url = image_url || undefined;
     // Only include sku in the request if the user actually changed it —
@@ -227,7 +233,8 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
                     onChange={(e) => field.onChange(normalizeDigits(e.target.value))}
                     onBlur={field.onBlur}
                     placeholder="0.00"
-                    className={inputClass}
+                    disabled={isOpenPrice}
+                    className={`${inputClass} ${isOpenPrice ? 'opacity-50' : ''}`}
                   />
                 )}
               />
@@ -288,6 +295,19 @@ export function ItemFormModal({ open, onClose, onSubmit, item, defaultType = 'pr
             <label className="flex items-center gap-2 text-sm text-posCloud-text-secondary dark:text-posCloudDark-text-secondary cursor-pointer">
               <input type="checkbox" {...register('has_variants')} className="w-4 h-4 accent-posCloud-primary" />
               {t('hasVariants')}
+            </label>
+            <label className="flex items-center gap-2 text-sm text-posCloud-text-secondary dark:text-posCloudDark-text-secondary cursor-pointer">
+              <input
+                type="checkbox"
+                {...register('is_open_price', {
+                  // An open-price item has no fixed price: keep the stored price at 0.
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                    if (e.target.checked) setValue('price', '0', { shouldValidate: true });
+                  },
+                })}
+                className="w-4 h-4 accent-posCloud-primary"
+              />
+              {t('openPrice')}
             </label>
           </div>
 
