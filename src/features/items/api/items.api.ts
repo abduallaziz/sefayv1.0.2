@@ -157,7 +157,7 @@ export interface ItemsQuery {
   category_id?: string;
   /** Tri-state. Omitted = active only, matching every existing consumer. */
   is_active?: 'true' | 'false' | 'all';
-  sort?: 'name' | 'price' | 'created_at' | 'sku';
+  sort?: 'sort_order' | 'name' | 'price' | 'created_at' | 'sku';
   dir?: 'asc' | 'desc';
   page?: number;
   perPage?: number;
@@ -205,6 +205,9 @@ export const itemsApi = {
   /** Table form — full envelope with the total needed to drive pagination. */
   getPaged: (query: ItemsQuery = {}) =>
     apiClient.get<PagedItems>(`/items${buildItemsQuery(query)}`),
+
+  reorder: (ids: string[]) =>
+    apiClient.put<{ ok: boolean }>('/items/reorder', { ids }),
 
   getStats: () => apiClient.get<ItemStats>('/items/stats'),
   getById: (id: string) => apiClient.get<Item>(`/items/${id}`),

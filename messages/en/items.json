@@ -139,6 +139,7 @@
   "selectRowsFirst": "Select rows first",
   "selectedCount": "{count} selected",
   "sortBy": "Sort by",
+  "sortManual": "Manual order",
   "sortNameAsc": "Name (A-Z)",
   "sortNameDesc": "Name (Z-A)",
   "sortNewest": "Newest",

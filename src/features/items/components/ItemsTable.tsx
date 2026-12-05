@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useCurrencyDisplay } from '@/core/tenant/stores/tenant.store';
-import { Edit, Share2, Trash2, Layers, ToggleLeft, ToggleRight, Barcode, Boxes } from 'lucide-react';
+import { Edit, Share2, Trash2, Layers, ToggleLeft, ToggleRight, Barcode, Boxes, ChevronUp, ChevronDown } from 'lucide-react';
 import { Item } from '../types/item.types';
 
 interface Props {
@@ -19,9 +19,11 @@ interface Props {
   onToggleAll: () => void;
   /** Set only for central users with branch isolation on (more than one branch). */
   onPublish?: (item: Item) => void;
+  /** Set only in manual-sort mode inside one category: move the row at `index` up/down. */
+  onMove?: (index: number, dir: -1 | 1) => void;
 }
 
-export function ItemsTable({ items, onEdit, onDelete, onVariants, onBarcodes, onPackaging, onToggleActive, selectedIds, onToggleSelected, allSelected, onToggleAll, onPublish }: Props) {
+export function ItemsTable({ items, onEdit, onDelete, onVariants, onBarcodes, onPackaging, onToggleActive, selectedIds, onToggleSelected, allSelected, onToggleAll, onPublish, onMove }: Props) {
   const t = useTranslations('items');
   const tb = useTranslations('branches');
   const currency = useCurrencyDisplay();
@@ -52,7 +54,7 @@ export function ItemsTable({ items, onEdit, onDelete, onVariants, onBarcodes, on
     <>
       {/* Mobile cards */}
       <div className="md:hidden space-y-2">
-        {items.map((item) => (
+        {items.map((item, index) => (
           <div key={item.id} className="bg-posCloud-surface dark:bg-posCloudDark-surface border border-posCloud-border dark:border-posCloudDark-border rounded-xl p-3">
             <div className="flex items-start justify-between gap-2">
               <input
@@ -84,6 +86,16 @@ export function ItemsTable({ items, onEdit, onDelete, onVariants, onBarcodes, on
                   <button type="button" aria-label={tb('publishAction')} title={tb('publishAction')} onClick={() => onPublish(item)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors">
                     <Share2 className="w-3.5 h-3.5" />
                   </button>
+                )}
+{onMove && (
+                  <>
+                    <button type="button" aria-label={t('moveUp')} title={t('moveUp')} disabled={index === 0} onClick={() => onMove(index, -1)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors disabled:opacity-30 disabled:pointer-events-none">
+                      <ChevronUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button type="button" aria-label={t('moveDown')} title={t('moveDown')} disabled={index === items.length - 1} onClick={() => onMove(index, 1)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors disabled:opacity-30 disabled:pointer-events-none">
+                      <ChevronDown className="w-3.5 h-3.5" />
+                    </button>
+                  </>
                 )}
                 <button type="button" aria-label={t('editItem')} title={t('editItem')} onClick={() => onEdit(item)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors">
                   <Edit className="w-3.5 h-3.5" />
@@ -221,6 +233,16 @@ export function ItemsTable({ items, onEdit, onDelete, onVariants, onBarcodes, on
                       >
                         <Share2 className="w-3.5 h-3.5" />
                       </button>
+                    )}
+{onMove && (
+                      <>
+                        <button type="button" aria-label={t('moveUp')} title={t('moveUp')} disabled={i === 0} onClick={() => onMove(i, -1)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors disabled:opacity-30 disabled:pointer-events-none">
+                          <ChevronUp className="w-3.5 h-3.5" />
+                        </button>
+                        <button type="button" aria-label={t('moveDown')} title={t('moveDown')} disabled={i === items.length - 1} onClick={() => onMove(i, 1)} className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/5 text-posCloud-text-tertiary dark:text-posCloudDark-text-tertiary hover:text-posCloud-text-primary dark:hover:text-posCloudDark-text-primary transition-colors disabled:opacity-30 disabled:pointer-events-none">
+                          <ChevronDown className="w-3.5 h-3.5" />
+                        </button>
+                      </>
                     )}
                     <button
                       type="button"

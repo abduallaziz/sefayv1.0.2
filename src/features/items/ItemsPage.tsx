@@ -29,7 +29,7 @@ import { Pagination } from '@/shared/components/ui/Pagination';
 import { useDebouncedValue } from '@/shared/hooks/useDebouncedValue';
 import type { ItemsQuery } from './api/items.api';
 import { useItemStats, usePagedItems } from './hooks/useItems';
-import { useCategories, useCreateItem, useUpdateItem, useDeleteItem, useCreateVariant, useUpdateVariant, useDeleteVariant } from './hooks/useItems';
+import { useCategories, useCreateItem, useUpdateItem, useDeleteItem, useCreateVariant, useUpdateVariant, useDeleteVariant, useReorderItems } from './hooks/useItems';
 import { itemsApi } from './api/items.api';
 import { ItemFiltersBar } from './components/ItemFilters';
 import { ItemsTable } from './components/ItemsTable';
@@ -73,7 +73,7 @@ export function ItemsPage() {
   // request per pause, not one per keystroke.
   const [page, setPage] = useState(1);
   const [perPage, setPerPageState] = useState(50);
-  const [sortKey, setSortKey] = useState('name:asc');
+  const [sortKey, setSortKey] = useState('sort_order:asc');
   const debouncedSearch = useDebouncedValue(filters.search, 350);
 
   // Page resets must happen *before* the query runs, never in an effect: an
@@ -145,6 +145,7 @@ export function ItemsPage() {
 
   const createItem = useCreateItem();
   const updateItem = useUpdateItem();
+  const reorderItems = useReorderItems();
   const deleteItem = useDeleteItem();
   const createVariant = useCreateVariant();
   const updateVariant = useUpdateVariant();
@@ -444,6 +445,18 @@ export function ItemsPage() {
       ) : (
         <ItemsTable
           items={items}
+          onMove={
+            // Manual order is only meaningful for one category in manual-sort mode.
+            sortKey === 'sort_order:asc' && filters.category_id !== 'all'
+              ? (index, dir) => {
+                  const target = index + dir;
+                  if (target < 0 || target >= items.length || reorderItems.isPending) return;
+                  const ids = items.map((i) => i.id);
+                  [ids[index], ids[target]] = [ids[target], ids[index]];
+                  reorderItems.mutate(ids);
+                }
+              : undefined
+          }
           selectedIds={selectedIds}
           onToggleSelected={toggleSelected}
           allSelected={allOnPageSelected}

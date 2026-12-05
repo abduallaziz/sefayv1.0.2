@@ -106,6 +106,16 @@ export function useItemStats() {
   });
 }
 
+export function useReorderItems() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (ids: string[]) => itemsApi.reorder(ids),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ['items'] })
+    },
+  })
+}
+
 export function useCategories() {
   return useQuery({
     queryKey: ['categories'],

@@ -139,6 +139,7 @@
   "selectRowsFirst": "حدد صفوفًا أولًا",
   "selectedCount": "{count} محدد",
   "sortBy": "ترتيب حسب",
+  "sortManual": "الترتيب اليدوي",
   "sortNameAsc": "الاسم (أ - ي)",
   "sortNameDesc": "الاسم (ي - أ)",
   "sortNewest": "الأحدث",

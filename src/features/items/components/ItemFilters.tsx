@@ -120,6 +120,7 @@ export function ItemFiltersBar({ filters, onChange, categories, onBarcodeFound, 
           aria-label={t('sortBy')}
           className="px-3 py-2 text-sm bg-posCloud-surface dark:bg-posCloudDark-surface border border-posCloud-border dark:border-posCloudDark-border rounded-lg focus:outline-none focus:border-posCloud-primary text-posCloud-text-primary dark:text-posCloudDark-text-primary"
         >
+          <option value="sort_order:asc">{t('sortManual')}</option>
           <option value="name:asc">{t('sortNameAsc')}</option>
           <option value="name:desc">{t('sortNameDesc')}</option>
           <option value="price:asc">{t('sortPriceAsc')}</option>
