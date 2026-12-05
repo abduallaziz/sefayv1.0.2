@@ -231,7 +231,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 function PassInput({ show, onToggle }: { show: boolean; onToggle: () => void }) {
   return (
     <div className="relative">
-      <input type={show ? 'text' : 'password'} dir="ltr" placeholder="••••••••" className={cn(inputCls, 'pe-10')} />
+      <input type={show ? 'text' : 'password'} autoComplete="new-password" dir="ltr" placeholder="••••••••" className={cn(inputCls, 'pe-10')} />
       <button type="button" onClick={onToggle} className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-white/30 hover:text-slate-600 dark:hover:text-white/60 transition-colors">
         {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
       </button>

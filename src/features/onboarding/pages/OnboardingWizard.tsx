@@ -235,13 +235,14 @@ function Step1({ data, onChange, showErrors }: { data: FormData; onChange: (k: k
         </div>
       </Field>
       <Field label={t('email')} errorText={emailErr}>
-        <input type="email" className={fieldCls(!!emailErr)} placeholder={t('emailPlaceholder')}
+        <input type="email" autoComplete="off" className={fieldCls(!!emailErr)} placeholder={t('emailPlaceholder')}
           value={data.email} onChange={(e) => onChange('email', e.target.value)} />
       </Field>
       <Field label={t('password')} errorText={passwordErr}>
         <div className="relative">
           <input
             type={showPassword ? 'text' : 'password'}
+            autoComplete="new-password"
             className={fieldCls(!!passwordErr)}
             style={{ paddingInlineEnd: 42 }}
             placeholder={t('passwordPlaceholder')}

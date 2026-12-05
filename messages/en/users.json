@@ -71,6 +71,7 @@
   "allRoles": "All roles",
   "allStatuses": "All statuses",
   "noMatch": "No matching results",
+  "errRoleAssign": "Account created, but the role could not be attached. Attach it from the roles screen.",
   "errName": "Name is required",
   "errEmail": "Invalid email address",
   "errPasswordShort": "Password must be at least 8 characters",

@@ -125,7 +125,7 @@ export function IdentityStep({ draft, patch, errors }: StepProps) {
         <Input
           id="bw-email"
           dir="ltr"
-          type="email"
+          type="email" autoComplete="off"
           value={draft.email}
           maxLength={120}
           aria-invalid={!!errors.email}

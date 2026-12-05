@@ -100,7 +100,7 @@ export function SupplierFormModal({ open, onClose, onSubmit, supplier, isLoading
 
           <div>
             <label className={labelClass}>{t('email')}</label>
-            <input type="email" {...register('email')} className={inputClass} />
+            <input type="email" autoComplete="off" {...register('email')} className={inputClass} />
             {errors.email && <p className="text-xs text-red-500 mt-1">{t('invalidEmail')}</p>}
           </div>
 

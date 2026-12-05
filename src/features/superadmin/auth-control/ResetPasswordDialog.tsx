@@ -52,12 +52,12 @@ export function ResetPasswordDialog({ user, onClose, onSubmit }: Props) {
         <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-4">
           <div>
             <label className="text-sm text-slate-500 dark:text-gray-400 mb-1 block">{t('newPassword')}</label>
-            <Input type="password" placeholder={t('passwordPlaceholder')} className="bg-slate-50 dark:bg-[#0f1117] border-slate-200 dark:border-[#1e2130] text-slate-800 dark:text-white" {...register('newPassword')} />
+            <Input type="password" autoComplete="new-password" placeholder={t('passwordPlaceholder')} className="bg-slate-50 dark:bg-[#0f1117] border-slate-200 dark:border-[#1e2130] text-slate-800 dark:text-white" {...register('newPassword')} />
             {errors.newPassword && <p className="text-red-500 dark:text-red-400 text-xs mt-1">{errors.newPassword.message}</p>}
           </div>
           <div>
             <label className="text-sm text-slate-500 dark:text-gray-400 mb-1 block">{t('confirmPassword')}</label>
-            <Input type="password" placeholder={t('confirmPlaceholder')} className="bg-slate-50 dark:bg-[#0f1117] border-slate-200 dark:border-[#1e2130] text-slate-800 dark:text-white" {...register('confirm')} />
+            <Input type="password" autoComplete="new-password" placeholder={t('confirmPlaceholder')} className="bg-slate-50 dark:bg-[#0f1117] border-slate-200 dark:border-[#1e2130] text-slate-800 dark:text-white" {...register('confirm')} />
             {errors.confirm && <p className="text-red-500 dark:text-red-400 text-xs mt-1">{errors.confirm.message}</p>}
           </div>
           <div className="flex justify-end gap-2 pt-2">

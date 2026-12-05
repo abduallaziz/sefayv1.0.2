@@ -3,22 +3,39 @@
 import { useEffect, useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { useCreateUser } from '../hooks/useUsers'
+import { usersApi } from '../api/users.api'
+import { useAccessControlRoles } from '@/features/access-control/hooks/useAccessControl'
 import { useBranches } from '@/shared/hooks/useBranches'
 import { useBranchContext } from '@/core/branch/useBranchContext'
 import { X } from 'lucide-react'
+import { toast } from 'sonner'
 
 interface Props {
   open: boolean
   onClose: () => void
 }
 
-const ROLES = ['owner', 'manager', 'cashier', 'worker', 'inventory_clerk']
+// Fallback when the roles list cannot be loaded (e.g. no access-control permission).
+const FALLBACK_ROLES = ['manager', 'cashier', 'worker', 'inventory_clerk']
+// Never offered when adding a staff account.
+const HIDDEN_ROLES = new Set(['owner', 'superadmin', 'none'])
 
 export function CreateUserDialog({ open, onClose }: Props) {
   const t = useTranslations('users')
   const { mutate: createUser, isPending } = useCreateUser()
   const { data: branches = [] } = useBranches()
   const { isCentral, currentBranchId } = useBranchContext()
+  const { data: roleList } = useAccessControlRoles()
+  // System roles are sent by name; a custom role is sent by id (prefixed) and
+  // assigned right after the account is created.
+  const roleOptions = roleList
+    ? roleList
+        .filter((r) => !(r.is_system && HIDDEN_ROLES.has(r.name)))
+        .map((r) => ({
+          value: r.is_system ? r.name : `custom:${r.id}`,
+          label: r.is_system && t.has(`roles.${r.name}`) ? t(`roles.${r.name}`) : r.name,
+        }))
+    : FALLBACK_ROLES.map((r) => ({ value: r, label: t.has(`roles.${r}`) ? t(`roles.${r}`) : r }))
 
   const [form, setForm] = useState({
     name: '',
@@ -45,8 +62,19 @@ export function CreateUserDialog({ open, onClose }: Props) {
   function handleSubmit() {
     setTouched(true)
     if (errors.name || errors.email || errors.password) return
-    createUser({ ...form, name: form.name.trim(), email: form.email.trim(), branch_id: form.branch_id || undefined }, {
-      onSuccess: () => {
+    const customRoleId = form.role.startsWith('custom:') ? form.role.slice('custom:'.length) : null
+    // A custom role is not accepted by the create endpoint: create the account
+    // with the permission-less base role, then attach the custom role.
+    const baseRole = customRoleId ? 'none' : form.role
+    createUser({ ...form, role: baseRole, name: form.name.trim(), email: form.email.trim(), branch_id: form.branch_id || undefined }, {
+      onSuccess: async (created) => {
+        if (customRoleId) {
+          try {
+            await usersApi.addUserRole(created.id, customRoleId)
+          } catch {
+            toast.error(t('errRoleAssign'))
+          }
+        }
         setForm({ name: '', email: '', password: '', role: 'cashier', branch_id: '' })
         setTouched(false)
         onClose()
@@ -72,6 +100,7 @@ export function CreateUserDialog({ open, onClose }: Props) {
             <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">{t('name')}</label>
             <input
               type="text"
+              autoComplete="off"
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-[#0C447C]"
@@ -82,6 +111,8 @@ export function CreateUserDialog({ open, onClose }: Props) {
             <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">{t('email')}</label>
             <input
               type="email"
+              name="new-user-email"
+              autoComplete="off"
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-[#0C447C]"
@@ -92,6 +123,8 @@ export function CreateUserDialog({ open, onClose }: Props) {
             <label className="text-xs text-gray-500 dark:text-gray-400 mb-1 block">{t('password')}</label>
             <input
               type="password"
+              name="new-user-password"
+              autoComplete="new-password"
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
               className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-[#0C447C]"
@@ -109,8 +142,8 @@ export function CreateUserDialog({ open, onClose }: Props) {
               onChange={(e) => setForm({ ...form, role: e.target.value })}
               className="w-full bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:border-[#0C447C]"
             >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>{t.has(`roles.${r}`) ? t(`roles.${r}`) : r}</option>
+              {roleOptions.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
               ))}
             </select>
           </div>

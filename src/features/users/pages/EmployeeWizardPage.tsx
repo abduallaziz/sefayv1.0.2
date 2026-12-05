@@ -336,7 +336,7 @@ function BasicInfoStep({
           {duplicates.employee_number && <p className="text-xs text-red-500 mt-1.5">{t('employeeNumberDuplicate')}</p>}
         </Field>
         <Field label={t('email')} error={errors.email}>
-          <input type="email" dir="ltr" className={inputClass} value={data.email} onChange={(e) => set('email', e.target.value)} />
+          <input type="email" autoComplete="off" dir="ltr" className={inputClass} value={data.email} onChange={(e) => set('email', e.target.value)} />
           {duplicates.email && <p className="text-xs text-red-500 mt-1.5">{t('emailDuplicate')}</p>}
         </Field>
         <Field label={t('phone')} error={errors.phone}>
