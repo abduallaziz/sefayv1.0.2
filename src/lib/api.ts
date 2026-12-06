@@ -53,9 +53,32 @@ async function doRefresh(): Promise<{ access_token: string; realtime_token?: str
   }
 }
 
+// Cross-tab coordination. The refresh token lives in ONE httpOnly cookie shared by every tab of the
+// browser, and the server rotates it single-use: two tabs refreshing at the same instant would present
+// the same cookie, and the second one is (correctly) treated as token reuse and ends the session.
+// Web Locks make the tabs take turns: the next tab only sends its request once the previous one has
+// finished and the browser has stored the rotated cookie, so each request carries a fresh token.
+// Support: Chrome/Edge 69+, Firefox 96+, Safari 15.4+. A browser without it keeps the previous
+// behaviour (single-flight per tab only): simultaneous multi-tab loads there can still end the session.
+// This removes concurrent refreshes only. It does NOT recover a refresh whose response was lost after
+// the server rotated (that needs the refresh_request_id mechanism planned for the clients, AUTH-3).
+const REFRESH_LOCK_NAME = 'sefay-auth-refresh';
+
+async function withRefreshLock<T>(run: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (!locks || typeof locks.request !== 'function') return run();
+  try {
+    return await locks.request(REFRESH_LOCK_NAME, run);
+  } catch {
+    // run() never rejects (doRefresh swallows its own errors), so this can only be the Locks API
+    // itself failing (e.g. a sandboxed context): fall back to running without the lock.
+    return run();
+  }
+}
+
 export async function refreshSession(): Promise<{ access_token: string; realtime_token?: string | null } | null> {
   if (!refreshPromise) {
-    refreshPromise = doRefresh().finally(() => {
+    refreshPromise = withRefreshLock(doRefresh).finally(() => {
       refreshPromise = null;
     });
   }
